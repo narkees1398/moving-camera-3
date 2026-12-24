@@ -112,7 +112,7 @@ function loadLevel(levelNumber) {
   player.reset();
 
   camera.setWorldSize(currentLevel.worldWidth, currentLevel.worldHeight);
-  camera.clearShift();
+  camera.clearTransitions();
   camera.snapTo(player);
   activeZoneLabel = "None";
 
@@ -311,7 +311,7 @@ function handleHazardHit() {
   // Respawn at initial spawn or last activated checkpoint
   clearInput();
   player.reset();
-  camera.clearShift();
+  camera.clearTransitions();
   camera.snapTo(player);
 }
 
@@ -443,7 +443,7 @@ function drawBackground() {
   // Subtle parallax stars for depth
   ctx.save();
   ctx.fillStyle = "rgba(186, 230, 253, 0.22)";
-  const parallaxX = camera ? camera.x * 0.15 : 0;
+  const parallaxX = typeof camera !== "undefined" && camera ? camera.x * 0.15 : 0;
   for (let i = 0; i < 36; i++) {
     const sx = ((i * 197 - parallaxX) % width + width) % width;
     const sy = (i * 89) % (height - 140);
@@ -496,15 +496,26 @@ function drawGround() {
   ctx.restore();
 }
 
+function isVisibleInCamera(obj) {
+  return (
+    obj.x + (obj.width ?? 0) >= camera.x - 40 &&
+    obj.x <= camera.x + screen.width + 40
+  );
+}
+
 function drawPlatforms() {
   for (const platform of platforms) {
-    platform.draw(ctx);
+    if (isVisibleInCamera(platform)) {
+      platform.draw(ctx);
+    }
   }
 }
 
 function drawTriggerZones() {
   for (const zone of triggerZones) {
-    zone.draw(ctx);
+    if (isVisibleInCamera(zone)) {
+      zone.draw(ctx);
+    }
   }
 }
 
