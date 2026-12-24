@@ -28,6 +28,20 @@ class Platform {
     this.sequence = options.sequence ?? null;
     this.sequenceTimer = 0;
 
+    // Rotating & rise/fall platform options
+    this.rotateSpeed = options.rotateSpeed ?? 0; // radians/sec (visual tilt/rocking)
+    this.maxAngle = options.maxAngle ?? 0.22; // max tilt angle in radians
+    this.angle = 0;
+    this.rotateTimer = 0;
+
+    this.fallOnStep = options.fallOnStep ?? false;
+    this.fallDelay = options.fallDelay ?? 0.45;
+    this.fallDistance = options.fallDistance ?? 160;
+    this.respawnDelay = options.respawnDelay ?? 2.2;
+    this.stepped = false;
+    this.fallTimer = 0;
+    this.fallOffsetY = 0;
+
     this.type = options.type ?? "solid"; // "solid" | "one-way"
     this.color =
       options.color ?? (this.type === "one-way" ? "#263847" : "#2b374e");
@@ -51,6 +65,18 @@ class Platform {
     this.active = false;
     this.moveTimer = this.movePhase;
     this.sequenceTimer = 0;
+    this.angle = 0;
+    this.rotateTimer = 0;
+    this.stepped = false;
+    this.fallTimer = 0;
+    this.fallOffsetY = 0;
+  }
+
+  triggerFall() {
+    if (this.fallOnStep && !this.stepped) {
+      this.stepped = true;
+      this.fallTimer = 0;
+    }
   }
 
   update(dt) {
@@ -93,8 +119,26 @@ class Platform {
       this.sequenceTimer = 0;
     }
 
+    // Rotating tilt animation
+    if (this.rotateSpeed !== 0) {
+      this.rotateTimer += dt * this.rotateSpeed;
+      this.angle = Math.sin(this.rotateTimer) * this.maxAngle;
+    }
+
+    // Rise & fall behavior when stepped on
+    if (this.fallOnStep && this.stepped) {
+      this.fallTimer += dt;
+      if (this.fallTimer >= this.fallDelay && this.fallTimer < this.fallDelay + this.respawnDelay) {
+        this.fallOffsetY = this.fallDistance;
+      } else if (this.fallTimer >= this.fallDelay + this.respawnDelay) {
+        this.fallOffsetY = 0;
+        this.stepped = false;
+        this.fallTimer = 0;
+      }
+    }
+
     const targetX = this.baseX + offsetX;
-    const targetY = this.baseY + offsetY;
+    const targetY = this.baseY + offsetY + this.fallOffsetY;
 
     const alpha = 1 - Math.exp(-this.shiftSpeed * dt);
     this.x += (targetX - this.x) * alpha;
@@ -122,8 +166,16 @@ class Platform {
       ctx.setLineDash([]);
     }
 
+    const cx = this.x + this.width / 2;
+    const cy = this.y + this.height / 2;
+    if (this.angle !== 0) {
+      ctx.translate(cx, cy);
+      ctx.rotate(this.angle);
+      ctx.translate(-cx, -cy);
+    }
+
     // Base fill
-    ctx.fillStyle = this.color;
+    ctx.fillStyle = this.fallOnStep && this.stepped ? "#4b3528" : this.color;
     ctx.beginPath();
     ctx.roundRect(this.x, this.y, this.width, this.height, 6);
     ctx.fill();

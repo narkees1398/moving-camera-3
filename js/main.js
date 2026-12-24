@@ -226,13 +226,15 @@ function updatePlatforms(dt) {
     // Carry the player smoothly if standing on top of a shifting platform
     if (
       player.grounded &&
-      (platform.dx !== 0 || platform.dy !== 0) &&
       player.x + player.width > platform.x &&
       player.x < platform.x + platform.width &&
       Math.abs(player.y + player.height - (platform.y - platform.dy)) <= 6
     ) {
-      player.x += platform.dx;
-      player.y += platform.dy;
+      platform.triggerFall();
+      if (platform.dx !== 0 || platform.dy !== 0) {
+        player.x += platform.dx;
+        player.y += platform.dy;
+      }
     }
   }
 }

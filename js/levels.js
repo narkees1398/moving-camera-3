@@ -88,7 +88,7 @@ function createLevel(levelNumber) {
           shiftX: 110,
           shiftY: 30,
         }),
-        new Platform(920, 470, 160, 20, { type: "one-way" }),
+        new Platform(920, 470, 160, 20, { type: "one-way", fallOnStep: true }),
 
         // Mid-section shifting bridge + moving platform
         new Platform(1120, groundY - 12, 140, 12),
