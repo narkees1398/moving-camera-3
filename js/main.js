@@ -85,6 +85,48 @@ const camera = new Camera({
 });
 camera.snapTo(player);
 
+// Camera trigger zones that shift the camera when entered
+const triggerZones = [
+  new TriggerZone(480, 320, 220, 300, {
+    label: "Shift Right (+200)",
+    shiftX: 200,
+    shiftY: 0,
+  }),
+  new TriggerZone(1320, 260, 260, 360, {
+    label: "Shift Ahead (+260)",
+    shiftX: 260,
+    shiftY: 0,
+  }),
+  new TriggerZone(2220, 260, 260, 360, {
+    label: "Shift Left (-180)",
+    shiftX: -180,
+    shiftY: 0,
+  }),
+];
+
+let activeZoneLabel = "None";
+
+function updateTriggerZones() {
+  let matchedZone = null;
+
+  for (const zone of triggerZones) {
+    const inside = zone.contains(player);
+    zone.active = inside;
+    if (inside) {
+      zone.triggered = true;
+      matchedZone = zone;
+    }
+  }
+
+  if (matchedZone) {
+    camera.shift(matchedZone.shiftX, matchedZone.shiftY);
+    activeZoneLabel = matchedZone.label;
+  } else {
+    camera.clearShift();
+    activeZoneLabel = "None";
+  }
+}
+
 function configureContext() {
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
@@ -291,6 +333,12 @@ function drawPlatforms() {
   }
 }
 
+function drawTriggerZones() {
+  for (const zone of triggerZones) {
+    zone.draw(ctx);
+  }
+}
+
 function drawDebugInfo() {
   if (!stateManager.is(GAME_STATES.PLAYING)) return;
 
@@ -300,7 +348,7 @@ function drawDebugInfo() {
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
   ctx.fillText(
-    `Player: (${Math.round(player.x)}, ${Math.round(player.y)}) | Camera: (${Math.round(camera.x)}, ${Math.round(camera.y)}) | LookAhead: ${Math.round(camera.currentLookAhead)}px`,
+    `Player: (${Math.round(player.x)}, ${Math.round(player.y)}) | Camera: (${Math.round(camera.x)}, ${Math.round(camera.y)}) | Trigger: ${activeZoneLabel}`,
     24,
     60
   );
@@ -313,6 +361,7 @@ function render() {
   // World-space rendering transformed by the moving camera
   camera.apply(ctx);
   drawGrid();
+  drawTriggerZones();
   drawGround();
   drawPlatforms();
   player.draw(ctx);
@@ -332,6 +381,7 @@ function gameLoop(now) {
 
   if (stateManager.is(GAME_STATES.PLAYING)) {
     player.update(dt, input, platforms, worldBounds);
+    updateTriggerZones();
     camera.update(dt, player);
   }
 
