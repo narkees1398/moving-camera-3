@@ -10,6 +10,7 @@ const Physics = {
 
   resolveHorizontalCollisions(entity, colliders) {
     for (const box of colliders) {
+      if (box.type === "one-way") continue;
       if (!this.isOverlapping(entity, box)) continue;
 
       if (entity.vx > 0) {
@@ -22,11 +23,22 @@ const Physics = {
     }
   },
 
-  resolveVerticalCollisions(entity, colliders) {
+  resolveVerticalCollisions(entity, colliders, prevBottom = null) {
     entity.grounded = false;
 
     for (const box of colliders) {
       if (!this.isOverlapping(entity, box)) continue;
+
+      if (box.type === "one-way") {
+        // Only land when falling from above the platform top
+        const wasAbove = prevBottom !== null && prevBottom <= box.y + 4;
+        if (entity.vy > 0 && wasAbove) {
+          entity.y = box.y - entity.height;
+          entity.vy = 0;
+          entity.grounded = true;
+        }
+        continue;
+      }
 
       if (entity.vy > 0) {
         // Landing on top of a surface

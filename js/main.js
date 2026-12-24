@@ -50,12 +50,12 @@ const player = new Player({
   jumpForce: 640,
 });
 
-// Sample platforms for testing collision detection
+// Reusable platform instances (solid & one-way)
 const platforms = [
-  { x: 260, y: 520, width: 180, height: 24 },
-  { x: 520, y: 440, width: 200, height: 24 },
-  { x: 800, y: 360, width: 180, height: 24 },
-  { x: 980, y: 500, width: 180, height: 24 },
+  new Platform(260, 520, 180, 24),
+  new Platform(520, 440, 200, 20, { type: "one-way" }),
+  new Platform(800, 360, 180, 24),
+  new Platform(980, 500, 180, 20, { type: "one-way" }),
 ];
 
 const worldBounds = {
@@ -263,22 +263,9 @@ function drawGround() {
 }
 
 function drawPlatforms() {
-  ctx.save();
-  for (const p of platforms) {
-    ctx.fillStyle = "#2b374e";
-    ctx.beginPath();
-    ctx.roundRect(p.x, p.y, p.width, p.height, 6);
-    ctx.fill();
-
-    ctx.strokeStyle = "#647ea8";
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    // Top surface highlight
-    ctx.fillStyle = "#7ea6e0";
-    ctx.fillRect(p.x + 4, p.y, p.width - 8, 3);
+  for (const platform of platforms) {
+    platform.draw(ctx);
   }
-  ctx.restore();
 }
 
 function drawDebugInfo() {

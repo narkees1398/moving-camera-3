@@ -107,8 +107,9 @@ class Player {
     this.x += this.vx * dt;
     Physics.resolveHorizontalCollisions(this, platforms);
 
+    const prevBottom = this.y + this.height;
     this.y += this.vy * dt;
-    Physics.resolveVerticalCollisions(this, platforms);
+    Physics.resolveVerticalCollisions(this, platforms, prevBottom);
 
     // World boundary restrictions (includes ground floor at bounds.bottom)
     Physics.applyWorldBounds(this, bounds);
