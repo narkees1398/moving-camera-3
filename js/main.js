@@ -295,7 +295,7 @@ function handleHazardHit() {
   camera.snapTo(player);
 }
 
-function updateCheckpointsAndHazards() {
+function updateCheckpointsAndHazards(dt) {
   for (const cp of checkpoints) {
     if (!cp.activated && cp.contains(player)) {
       cp.activated = true;
@@ -305,6 +305,7 @@ function updateCheckpointsAndHazards() {
   }
 
   for (const hazard of hazards) {
+    hazard.update(dt);
     if (hazard.contains(player)) {
       handleHazardHit();
       return;
@@ -523,7 +524,7 @@ function gameLoop(now) {
     updatePlatforms(dt);
     player.update(dt, input, platforms, worldBounds);
     updateTriggerZones();
-    updateCheckpointsAndHazards();
+    updateCheckpointsAndHazards(dt);
     camera.update(dt, player);
 
     if (exitPortal) {

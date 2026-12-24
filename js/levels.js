@@ -158,9 +158,22 @@ function createLevel(levelNumber) {
       hazards: [
         new Hazard(500, groundY - 24, 160, 24, { type: "spikes" }),
         new Hazard(780, groundY - 24, 160, 24, { type: "spikes" }),
-        new Hazard(1400, groundY - 24, 220, 24, { type: "spikes" }),
+        new Hazard(1400, groundY - 24, 220, 24, { type: "lava" }),
+        // Moving blade patrolling the mid-section gap
+        new Hazard(1480, 390, 34, 34, {
+          type: "blade",
+          moveX: 220,
+          moveY: 0,
+          moveSpeed: 2.2,
+        }),
+        // Timed laser gate before the final gauntlet
+        new Hazard(2040, 280, 18, groundY - 280, {
+          type: "laser",
+          activeDuration: 1.4,
+          inactiveDuration: 1.6,
+        }),
         new Hazard(1760, groundY - 24, 180, 24, { type: "spikes" }),
-        new Hazard(2360, groundY - 24, 240, 24, { type: "spikes" }),
+        new Hazard(2360, groundY - 24, 240, 24, { type: "lava" }),
         new Hazard(2700, groundY - 24, 160, 24, { type: "spikes" }),
       ],
       portal: new Portal(3010, groundY - 84),
