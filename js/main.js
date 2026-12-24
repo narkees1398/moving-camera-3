@@ -185,6 +185,9 @@ function updateTriggerZones() {
       if (justEntered && zone.transitions) {
         camera.queueTransition(zone.transitions);
       }
+      if (justEntered && window.soundManager) {
+        window.soundManager.playTrigger();
+      }
     }
   }
 
@@ -295,10 +298,12 @@ function startLevel(levelNumber) {
 }
 
 function handleHazardHit() {
+  if (window.soundManager) window.soundManager.playHit();
   gameData.lives -= 1;
   hudLives.textContent = `Lives: ${gameData.lives}`;
 
   if (gameData.lives <= 0) {
+    if (window.soundManager) window.soundManager.playGameOver();
     stateManager.setState(GAME_STATES.GAME_OVER);
     return;
   }
@@ -318,6 +323,7 @@ function updateCheckpointsAndHazards(dt) {
       player.spawnY = GAME_CONFIG.groundY - player.height;
       gameData.score += 100;
       updateHudInfo();
+      if (window.soundManager) window.soundManager.playCheckpoint();
     }
   }
 
@@ -433,6 +439,18 @@ function drawBackground() {
 
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, width, height);
+
+  // Subtle parallax stars for depth
+  ctx.save();
+  ctx.fillStyle = "rgba(186, 230, 253, 0.22)";
+  const parallaxX = camera ? camera.x * 0.15 : 0;
+  for (let i = 0; i < 36; i++) {
+    const sx = ((i * 197 - parallaxX) % width + width) % width;
+    const sy = (i * 89) % (height - 140);
+    const r = (i % 3) + 1;
+    ctx.fillRect(sx, sy, r, r);
+  }
+  ctx.restore();
 }
 
 function drawGrid() {
@@ -552,6 +570,7 @@ function gameLoop(now) {
         const timeBonus = gameData.timeRemaining ? Math.round(gameData.timeRemaining * 10) : 0;
         gameData.score += 250 + timeBonus;
         updateHudInfo();
+        if (window.soundManager) window.soundManager.playWin();
 
         if (gameData.level >= GAME_CONFIG.totalLevels) {
           stateManager.setState(GAME_STATES.VICTORY);
@@ -567,6 +586,11 @@ function gameLoop(now) {
 }
 
 // Wire HUD buttons
+const btnMute = document.getElementById("btnMute");
+btnMute.addEventListener("click", () => {
+  const muted = soundManager.toggleMute();
+  btnMute.textContent = muted ? "Sound: Off" : "Sound: On";
+});
 document.getElementById("btnRestart").addEventListener("click", () => {
   startLevel(gameData.level);
 });

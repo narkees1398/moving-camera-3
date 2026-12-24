@@ -34,6 +34,11 @@ class Player {
     this.grounded = false;
     this.facing = 1; // 1 = right, -1 = left
     this.color = config.color ?? "#3b82f6";
+
+    // Visual animation state (squash & stretch)
+    this.scaleX = 1;
+    this.scaleY = 1;
+    this.wasGrounded = false;
   }
 
   reset() {
@@ -93,6 +98,9 @@ class Player {
       this.grounded = false;
       this.coyoteTimer = 0;
       this.jumpBufferTimer = 0;
+      this.scaleX = 0.82;
+      this.scaleY = 1.2;
+      if (window.soundManager) window.soundManager.playJump();
     }
 
     // Variable jump height: cut upward velocity when jump key is released early
@@ -113,15 +121,36 @@ class Player {
 
     // World boundary restrictions (includes ground floor at bounds.bottom)
     Physics.applyWorldBounds(this, bounds);
+
+    // Landing squash
+    if (this.grounded && !this.wasGrounded) {
+      this.scaleX = 1.2;
+      this.scaleY = 0.82;
+    }
+    this.wasGrounded = this.grounded;
+
+    // Smoothly relax squash & stretch back to (1, 1)
+    const relax = 1 - Math.exp(-14 * dt);
+    this.scaleX += (1 - this.scaleX) * relax;
+    this.scaleY += (1 - this.scaleY) * relax;
   }
 
   draw(ctx) {
     ctx.save();
 
+    // Anchor squash & stretch at the bottom-center of the player
+    const anchorX = this.x + this.width / 2;
+    const anchorY = this.y + this.height;
+    ctx.translate(anchorX, anchorY);
+    ctx.scale(this.scaleX, this.scaleY);
+
+    const drawX = -this.width / 2;
+    const drawY = -this.height;
+
     // Body
     ctx.fillStyle = this.color;
     ctx.beginPath();
-    ctx.roundRect(this.x, this.y, this.width, this.height, 8);
+    ctx.roundRect(drawX, drawY, this.width, this.height, 8);
     ctx.fill();
 
     // Highlight border
@@ -132,11 +161,11 @@ class Player {
     // Visor / eyes indicating facing direction
     const eyeWidth = 14;
     const eyeHeight = 8;
-    const eyeY = this.y + 14;
+    const eyeY = drawY + 14;
     const eyeX =
       this.facing === 1
-        ? this.x + this.width - eyeWidth - 6
-        : this.x + 6;
+        ? drawX + this.width - eyeWidth - 6
+        : drawX + 6;
 
     ctx.fillStyle = "#e0f2fe";
     ctx.beginPath();
