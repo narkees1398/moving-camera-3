@@ -25,6 +25,11 @@ class Camera {
     // Smoothness (higher = snappier, lower = floatier)
     this.smoothing = config.smoothing ?? 6.5;
 
+    // Camera zoom
+    this.zoom = config.zoom ?? 1;
+    this.targetZoom = 1;
+    this.zoomSmoothing = config.zoomSmoothing ?? 5;
+
     // Optional manual shift (e.g. peek / cutscene / shake offset)
     this.shiftX = 0;
     this.shiftY = 0;
@@ -42,6 +47,7 @@ class Camera {
     this.transitionQueue = steps.map((s) => ({
       shiftX: s.shiftX ?? 0,
       shiftY: s.shiftY ?? 0,
+      zoom: s.zoom ?? 1,
       duration: s.duration ?? 0.6,
       smoothing: s.smoothing ?? this.smoothing,
     }));
@@ -57,6 +63,7 @@ class Camera {
     this.transitionElapsed = 0;
     this.transitionStartX = this.shiftX;
     this.transitionStartY = this.shiftY;
+    this.targetZoom = this.activeTransition.zoom;
   }
 
   clearTransitions() {
@@ -64,6 +71,7 @@ class Camera {
     this.activeTransition = null;
     this.shiftX = 0;
     this.shiftY = 0;
+    this.targetZoom = 1;
   }
 
   setWorldSize(width, height) {
@@ -141,6 +149,10 @@ class Camera {
     this.x += (this.targetX - this.x) * alpha;
     this.y += (this.targetY - this.y) * alpha;
 
+    // Smooth zoom interpolation
+    const zoomAlpha = 1 - Math.exp(-this.zoomSmoothing * dt);
+    this.zoom += (this.targetZoom - this.zoom) * zoomAlpha;
+
     this.clamp();
   }
 
@@ -153,7 +165,15 @@ class Camera {
 
   apply(ctx) {
     ctx.save();
-    ctx.translate(-Math.round(this.x), -Math.round(this.y));
+    if (this.zoom !== 1) {
+      const cx = this.viewportWidth / 2;
+      const cy = this.viewportHeight / 2;
+      ctx.translate(cx, cy);
+      ctx.scale(this.zoom, this.zoom);
+      ctx.translate(-cx - Math.round(this.x), -cy - Math.round(this.y));
+    } else {
+      ctx.translate(-Math.round(this.x), -Math.round(this.y));
+    }
   }
 
   restore(ctx) {

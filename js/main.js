@@ -87,6 +87,7 @@ const camera = new Camera({
 });
 
 let activeZoneLabel = "None";
+let screenFadeAlpha = 0;
 
 function loadLevel(levelNumber) {
   currentLevel = createLevel(levelNumber);
@@ -113,8 +114,10 @@ function loadLevel(levelNumber) {
 
   camera.setWorldSize(currentLevel.worldWidth, currentLevel.worldHeight);
   camera.clearTransitions();
+  camera.zoom = 1;
   camera.snapTo(player);
   activeZoneLabel = "None";
+  screenFadeAlpha = 0.85;
 
   // Initialize countdown timer if the level defines a timeLimit
   gameData.timeRemaining =
@@ -535,6 +538,36 @@ function drawDebugInfo() {
   ctx.restore();
 }
 
+function drawCameraEffects() {
+  const { width, height } = screen;
+
+  // Subtle vignette glow when a camera trigger zone or zoom is active
+  if (activeZoneLabel !== "None" || Math.abs(camera.zoom - 1) > 0.01) {
+    ctx.save();
+    const grad = ctx.createRadialGradient(
+      width / 2,
+      height / 2,
+      width * 0.28,
+      width / 2,
+      height / 2,
+      width * 0.65
+    );
+    grad.addColorStop(0, "rgba(56, 189, 248, 0)");
+    grad.addColorStop(1, "rgba(56, 189, 248, 0.14)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  }
+
+  // Screen fade-in transition
+  if (screenFadeAlpha > 0.005) {
+    ctx.save();
+    ctx.fillStyle = `rgba(10, 13, 20, ${screenFadeAlpha})`;
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  }
+}
+
 function render() {
   drawBackground();
 
@@ -550,7 +583,8 @@ function render() {
   player.draw(ctx);
   camera.restore(ctx);
 
-  // Screen-space HUD/debug
+  // Screen-space effects & HUD/debug
+  drawCameraEffects();
   drawDebugInfo();
 }
 
@@ -561,6 +595,10 @@ function gameLoop(now) {
   const rawDt = (now - lastTime) / 1000;
   const dt = Math.min(rawDt, 0.05); // clamp dt to keep physics stable
   lastTime = now;
+
+  if (screenFadeAlpha > 0) {
+    screenFadeAlpha = Math.max(0, screenFadeAlpha - dt * 2.2);
+  }
 
   if (stateManager.is(GAME_STATES.PLAYING)) {
     updateTimer(dt);

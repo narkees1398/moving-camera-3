@@ -139,9 +139,9 @@ function createLevel(levelNumber) {
           label: "Chained Pan ⇄",
           chainIds: ["l2-zone-3"],
           transitions: [
-            { shiftX: 280, shiftY: -40, duration: 0.7, smoothing: 7 },
-            { shiftX: 160, shiftY: 20, duration: 0.8, smoothing: 6 },
-            { shiftX: 220, shiftY: 0, duration: 0.6, smoothing: 6.5 },
+            { shiftX: 280, shiftY: -40, zoom: 1.06, duration: 0.7, smoothing: 7 },
+            { shiftX: 160, shiftY: 20, zoom: 1.03, duration: 0.8, smoothing: 6 },
+            { shiftX: 220, shiftY: 0, zoom: 1.0, duration: 0.6, smoothing: 6.5 },
           ],
         }),
         new TriggerZone(2280, 240, 300, 380, {
