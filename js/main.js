@@ -67,6 +67,7 @@ let platforms = [];
 let triggerZones = [];
 let checkpoints = [];
 let hazards = [];
+let collectibles = [];
 let exitPortal = null;
 let worldBounds = {
   left: 0,
@@ -99,6 +100,7 @@ function loadLevel(levelNumber) {
   triggerZones = currentLevel.triggerZones;
   checkpoints = currentLevel.checkpoints || [];
   hazards = currentLevel.hazards || [];
+  collectibles = currentLevel.collectibles || [];
   exitPortal = currentLevel.portal;
 
   worldBounds = {
@@ -327,6 +329,20 @@ function updateCheckpointsAndHazards(dt) {
       player.spawnX = cp.x;
       player.spawnY = GAME_CONFIG.groundY - player.height;
       gameData.score += 100;
+      updateHudInfo();
+      if (window.soundManager) window.soundManager.playCheckpoint();
+    }
+  }
+
+  for (const item of collectibles) {
+    item.update(dt);
+    if (item.contains(player)) {
+      item.collected = true;
+      if (item.type === "life" && gameData.lives < gameData.maxLives) {
+        gameData.lives += 1;
+      } else {
+        gameData.score += item.value;
+      }
       updateHudInfo();
       if (window.soundManager) window.soundManager.playCheckpoint();
     }
@@ -580,6 +596,7 @@ function render() {
   drawGround();
   for (const cp of checkpoints) cp.draw(ctx);
   for (const hazard of hazards) hazard.draw(ctx);
+  for (const item of collectibles) item.draw(ctx);
   drawPlatforms();
   if (exitPortal) exitPortal.draw(ctx);
   player.draw(ctx);

@@ -62,6 +62,14 @@ function createLevel(levelNumber) {
         new Hazard(1560, groundY - 24, 140, 24, { type: "spikes" }),
         new Hazard(1920, groundY - 24, 100, 24, { type: "spikes" }),
       ],
+      collectibles: [
+        new Collectible(340, 480, { type: "coin" }),
+        new Collectible(610, 410, { type: "coin" }),
+        new Collectible(900, 350, { type: "gem" }),
+        new Collectible(1240, 430, { type: "coin" }),
+        new Collectible(1850, 290, { type: "gem" }),
+        new Collectible(2160, 410, { type: "coin" }),
+      ],
       portal: new Portal(2410, groundY - 84),
     };
   }
@@ -175,6 +183,15 @@ function createLevel(levelNumber) {
         new Hazard(1760, groundY - 24, 180, 24, { type: "spikes" }),
         new Hazard(2360, groundY - 24, 240, 24, { type: "lava" }),
         new Hazard(2700, groundY - 24, 160, 24, { type: "spikes" }),
+      ],
+      collectibles: [
+        new Collectible(290, 490, { type: "coin" }),
+        new Collectible(740, 340, { type: "gem" }),
+        new Collectible(980, 420, { type: "coin" }),
+        new Collectible(1630, 310, { type: "gem" }),
+        new Collectible(1870, 380, { type: "life" }),
+        new Collectible(2640, 310, { type: "gem" }),
+        new Collectible(2880, 410, { type: "coin" }),
       ],
       portal: new Portal(3010, groundY - 84),
     };
