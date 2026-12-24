@@ -16,6 +16,18 @@ class Platform {
     this.dx = 0;
     this.dy = 0;
 
+    // Continuous moving platform options (oscillation / patrol)
+    this.moveX = options.moveX ?? 0;
+    this.moveY = options.moveY ?? 0;
+    this.moveSpeed = options.moveSpeed ?? 1.6;
+    this.movePhase = options.movePhase ?? 0;
+    this.moveTimer = this.movePhase;
+
+    // Optional multi-step repositioning sequence while active
+    // Array of { x, y, duration } offsets relative to baseX/baseY
+    this.sequence = options.sequence ?? null;
+    this.sequenceTimer = 0;
+
     this.type = options.type ?? "solid"; // "solid" | "one-way"
     this.color =
       options.color ?? (this.type === "one-way" ? "#263847" : "#2b374e");
@@ -37,14 +49,52 @@ class Platform {
     this.dx = 0;
     this.dy = 0;
     this.active = false;
+    this.moveTimer = this.movePhase;
+    this.sequenceTimer = 0;
   }
 
   update(dt) {
     const prevX = this.x;
     const prevY = this.y;
 
-    const targetX = this.active ? this.baseX + this.shiftX : this.baseX;
-    const targetY = this.active ? this.baseY + this.shiftY : this.baseY;
+    let offsetX = 0;
+    let offsetY = 0;
+
+    // Continuous oscillating motion
+    if (this.moveX !== 0 || this.moveY !== 0) {
+      this.moveTimer += dt * this.moveSpeed;
+      const wave = (Math.sin(this.moveTimer) + 1) * 0.5;
+      offsetX += this.moveX * wave;
+      offsetY += this.moveY * wave;
+    }
+
+    // Trigger-driven shift or multi-step repositioning sequence
+    if (this.active) {
+      if (this.sequence && this.sequence.length > 0) {
+        const totalDuration = this.sequence.reduce((sum, s) => sum + (s.duration ?? 1), 0);
+        this.sequenceTimer = (this.sequenceTimer + dt) % Math.max(0.01, totalDuration);
+
+        let acc = 0;
+        let currentStep = this.sequence[0];
+        for (const step of this.sequence) {
+          acc += step.duration ?? 1;
+          if (this.sequenceTimer <= acc) {
+            currentStep = step;
+            break;
+          }
+        }
+        offsetX += currentStep.x ?? 0;
+        offsetY += currentStep.y ?? 0;
+      } else {
+        offsetX += this.shiftX;
+        offsetY += this.shiftY;
+      }
+    } else {
+      this.sequenceTimer = 0;
+    }
+
+    const targetX = this.baseX + offsetX;
+    const targetY = this.baseY + offsetY;
 
     const alpha = 1 - Math.exp(-this.shiftSpeed * dt);
     this.x += (targetX - this.x) * alpha;

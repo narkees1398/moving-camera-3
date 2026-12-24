@@ -89,18 +89,21 @@ function createLevel(levelNumber) {
         }),
         new Platform(920, 470, 160, 20, { type: "one-way" }),
 
-        // Mid-section shifting bridge
+        // Mid-section shifting bridge + moving platform
         new Platform(1120, groundY - 12, 140, 12),
         new Platform(1340, 440, 150, 24, {
           triggerId: "l2-zone-2",
-          shiftX: 0,
-          shiftY: -90,
+          sequence: [
+            { x: 0, y: -90, duration: 1.2 },
+            { x: 80, y: -40, duration: 1.2 },
+            { x: -40, y: 0, duration: 1.0 },
+          ],
         }),
         new Platform(1570, 360, 160, 20, {
           type: "one-way",
-          triggerId: "l2-zone-2",
-          shiftX: -70,
-          shiftY: 50,
+          moveX: 110,
+          moveY: 0,
+          moveSpeed: 1.8,
         }),
         new Platform(1810, 430, 160, 24, {
           triggerId: "l2-zone-2",
@@ -132,9 +135,13 @@ function createLevel(levelNumber) {
         }),
         new TriggerZone(1300, 240, 340, 380, {
           id: "l2-zone-2",
-          label: "Wide Peek (+260)",
-          shiftX: 260,
-          shiftY: 0,
+          label: "Chained Pan ⇄",
+          chainIds: ["l2-zone-3"],
+          transitions: [
+            { shiftX: 280, shiftY: -40, duration: 0.7, smoothing: 7 },
+            { shiftX: 160, shiftY: 20, duration: 0.8, smoothing: 6 },
+            { shiftX: 220, shiftY: 0, duration: 0.6, smoothing: 6.5 },
+          ],
         }),
         new TriggerZone(2280, 240, 300, 380, {
           id: "l2-zone-3",

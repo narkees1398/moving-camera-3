@@ -118,25 +118,38 @@ function updateTriggerZones() {
 
   for (const zone of triggerZones) {
     const inside = zone.contains(player);
+    const justEntered = inside && !zone.active;
     zone.active = inside;
     if (inside) {
       zone.triggered = true;
       matchedZone = zone;
+      if (justEntered && zone.transitions) {
+        camera.queueTransition(zone.transitions);
+      }
     }
   }
 
-  // Activate or reset platforms linked to trigger zones
+  // Activate or reset platforms linked to the active trigger zone (or its chained IDs)
+  const activeIds = new Set();
+  if (matchedZone) {
+    if (matchedZone.id) activeIds.add(matchedZone.id);
+    for (const cid of matchedZone.chainIds) activeIds.add(cid);
+  }
+
   for (const platform of platforms) {
     if (platform.triggerId) {
-      platform.setActive(matchedZone !== null && matchedZone.id === platform.triggerId);
+      platform.setActive(activeIds.has(platform.triggerId));
     }
   }
 
   if (matchedZone) {
-    camera.shift(matchedZone.shiftX, matchedZone.shiftY);
+    if (!matchedZone.transitions) {
+      camera.clearTransitions();
+      camera.shift(matchedZone.shiftX, matchedZone.shiftY);
+    }
     activeZoneLabel = matchedZone.label;
   } else {
-    camera.clearShift();
+    camera.clearTransitions();
     activeZoneLabel = "None";
   }
 }

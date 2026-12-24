@@ -9,6 +9,8 @@ class TriggerZone {
     this.label = options.label ?? "Camera Zone";
     this.shiftX = options.shiftX ?? 0;
     this.shiftY = options.shiftY ?? 0;
+    this.transitions = options.transitions ?? null; // Optional chained camera transitions
+    this.chainIds = options.chainIds ?? []; // Optional extra platform triggerIds to activate
     this.once = options.once ?? false;
 
     this.active = false;

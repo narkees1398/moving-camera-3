@@ -28,6 +28,42 @@ class Camera {
     // Optional manual shift (e.g. peek / cutscene / shake offset)
     this.shiftX = 0;
     this.shiftY = 0;
+
+    // Smooth camera transition queue (for chained camera pans/peeks)
+    this.transitionQueue = [];
+    this.activeTransition = null;
+    this.transitionElapsed = 0;
+    this.transitionStartX = 0;
+    this.transitionStartY = 0;
+  }
+
+  queueTransition(steps) {
+    if (!Array.isArray(steps) || steps.length === 0) return;
+    this.transitionQueue = steps.map((s) => ({
+      shiftX: s.shiftX ?? 0,
+      shiftY: s.shiftY ?? 0,
+      duration: s.duration ?? 0.6,
+      smoothing: s.smoothing ?? this.smoothing,
+    }));
+    this.startNextTransition();
+  }
+
+  startNextTransition() {
+    if (this.transitionQueue.length === 0) {
+      this.activeTransition = null;
+      return;
+    }
+    this.activeTransition = this.transitionQueue.shift();
+    this.transitionElapsed = 0;
+    this.transitionStartX = this.shiftX;
+    this.transitionStartY = this.shiftY;
+  }
+
+  clearTransitions() {
+    this.transitionQueue = [];
+    this.activeTransition = null;
+    this.shiftX = 0;
+    this.shiftY = 0;
   }
 
   setWorldSize(width, height) {
@@ -76,6 +112,22 @@ class Camera {
   }
 
   update(dt, target) {
+    // Advance active chained camera transition if any
+    if (this.activeTransition) {
+      this.transitionElapsed += dt;
+      const t = Math.min(1, this.transitionElapsed / Math.max(0.01, this.activeTransition.duration));
+      // Smoothstep easing
+      const eased = t * t * (3 - 2 * t);
+      this.shiftX =
+        this.transitionStartX + (this.activeTransition.shiftX - this.transitionStartX) * eased;
+      this.shiftY =
+        this.transitionStartY + (this.activeTransition.shiftY - this.transitionStartY) * eased;
+
+      if (t >= 1) {
+        this.startNextTransition();
+      }
+    }
+
     // Smoothly shift look-ahead in the direction the target faces
     const desiredLookAhead = (target.facing ?? 1) * this.lookAheadDistance;
     const lookAlpha = 1 - Math.exp(-this.lookAheadSpeed * dt);
@@ -84,7 +136,8 @@ class Camera {
     this.computeTarget(target);
 
     // Frame-rate independent exponential smoothing
-    const alpha = 1 - Math.exp(-this.smoothing * dt);
+    const smoothRate = this.activeTransition?.smoothing ?? this.smoothing;
+    const alpha = 1 - Math.exp(-smoothRate * dt);
     this.x += (this.targetX - this.x) * alpha;
     this.y += (this.targetY - this.y) * alpha;
 
