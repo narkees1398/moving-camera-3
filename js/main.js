@@ -34,7 +34,8 @@ const gameData = {
 const input = {
   left: false,
   right: false,
-  jump: false,
+  jumpHeld: false,
+  jumpPressed: false,
 };
 
 const stateManager = new StateManager(GAME_STATES.MENU);
@@ -304,9 +305,18 @@ document.getElementById("btnVictory").addEventListener("click", () => {
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
 
+  if (["arrowleft", "arrowright", "arrowup", " "].includes(key)) {
+    event.preventDefault();
+  }
+
   if (key === "arrowleft" || key === "a") input.left = true;
   if (key === "arrowright" || key === "d") input.right = true;
-  if (key === "arrowup" || key === "w" || key === " ") input.jump = true;
+  if (key === "arrowup" || key === "w" || key === " ") {
+    if (!input.jumpHeld && !event.repeat) {
+      input.jumpPressed = true;
+    }
+    input.jumpHeld = true;
+  }
 
   if (stateManager.is(GAME_STATES.MENU) && (key === "enter" || key === " ")) {
     event.preventDefault();
@@ -325,7 +335,7 @@ window.addEventListener("keyup", (event) => {
 
   if (key === "arrowleft" || key === "a") input.left = false;
   if (key === "arrowright" || key === "d") input.right = false;
-  if (key === "arrowup" || key === "w" || key === " ") input.jump = false;
+  if (key === "arrowup" || key === "w" || key === " ") input.jumpHeld = false;
 });
 
 // Subscribe UI to state changes
