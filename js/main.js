@@ -22,7 +22,7 @@ const GAME_CONFIG = {
   worldHeight: 720,
   gridSize: 40,
   padding: 32,
-  totalLevels: 3,
+  totalLevels: 2,
   groundY: 620,
 };
 
@@ -396,11 +396,11 @@ function updateUI(state) {
       break;
 
     case GAME_STATES.GAME_OVER:
-      overlayEyebrow.textContent = `Level ${gameData.level}`;
+      overlayEyebrow.textContent = currentLevel ? currentLevel.name : `Level ${gameData.level}`;
       overlayTitle.textContent = gameData.timedOut ? "Time's Up!" : "Game Over";
       overlaySubtitle.textContent = gameData.timedOut
-        ? `You ran out of time. Final Score: ${gameData.score}`
-        : `You ran out of tries. Final Score: ${gameData.score}`;
+        ? `The countdown expired before you reached the exit. Final Score: ${gameData.score}`
+        : `You lost all lives. Final Score: ${gameData.score}`;
       overlayActions.append(
         createButton("Retry Level", "btn-danger", () => startLevel(gameData.level)),
         createButton("Main Menu", "", () => {
@@ -550,7 +550,12 @@ function gameLoop(now) {
         const timeBonus = gameData.timeRemaining ? Math.round(gameData.timeRemaining * 10) : 0;
         gameData.score += 250 + timeBonus;
         updateHudInfo();
-        stateManager.setState(GAME_STATES.LEVEL_COMPLETE);
+
+        if (gameData.level >= GAME_CONFIG.totalLevels) {
+          stateManager.setState(GAME_STATES.VICTORY);
+        } else {
+          stateManager.setState(GAME_STATES.LEVEL_COMPLETE);
+        }
       }
     }
   }
