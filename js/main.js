@@ -197,9 +197,23 @@ function createButton(label, className, onClick) {
   return btn;
 }
 
+function clearInput() {
+  input.left = false;
+  input.right = false;
+  input.jumpHeld = false;
+  input.jumpPressed = false;
+}
+
+function startLevel(levelNumber) {
+  gameData.level = levelNumber;
+  clearInput();
+  loadLevel(levelNumber);
+  stateManager.setState(GAME_STATES.PLAYING);
+}
+
 function updateUI(state) {
   hudState.textContent = state.replace("_", " ");
-  hudLevel.textContent = `Level ${gameData.level}`;
+  hudLevel.textContent = currentLevel ? currentLevel.name : `Level ${gameData.level}`;
 
   overlayActions.innerHTML = "";
 
@@ -209,6 +223,7 @@ function updateUI(state) {
     return;
   }
 
+  clearInput();
   hud.classList.add("hidden");
   overlay.classList.remove("hidden");
 
@@ -218,11 +233,7 @@ function updateUI(state) {
       overlayTitle.textContent = "Main Menu";
       overlaySubtitle.textContent = "Press Start or Enter to begin.";
       overlayActions.append(
-        createButton("Start Game", "btn-primary", () => {
-          gameData.level = 1;
-          player.reset();
-          stateManager.setState(GAME_STATES.PLAYING);
-        })
+        createButton("Start Game", "btn-primary", () => startLevel(1))
       );
       break;
 
@@ -234,6 +245,7 @@ function updateUI(state) {
         createButton("Resume", "btn-primary", () => {
           stateManager.setState(GAME_STATES.PLAYING);
         }),
+        createButton("Restart Level", "", () => startLevel(gameData.level)),
         createButton("Main Menu", "", () => {
           stateManager.setState(GAME_STATES.MENU);
         })
@@ -241,16 +253,12 @@ function updateUI(state) {
       break;
 
     case GAME_STATES.LEVEL_COMPLETE:
-      overlayEyebrow.textContent = `Level ${gameData.level}`;
+      overlayEyebrow.textContent = currentLevel ? currentLevel.name : `Level ${gameData.level}`;
       overlayTitle.textContent = "Level Completed";
       overlaySubtitle.textContent = "Great job! Continue to the next level.";
       if (gameData.level < GAME_CONFIG.totalLevels) {
         overlayActions.append(
-          createButton("Next Level", "btn-success", () => {
-            gameData.level += 1;
-            player.reset();
-            stateManager.setState(GAME_STATES.PLAYING);
-          })
+          createButton("Next Level", "btn-success", () => startLevel(gameData.level + 1))
         );
       } else {
         overlayActions.append(
@@ -260,6 +268,7 @@ function updateUI(state) {
         );
       }
       overlayActions.append(
+        createButton("Replay Level", "", () => startLevel(gameData.level)),
         createButton("Main Menu", "", () => {
           stateManager.setState(GAME_STATES.MENU);
         })
@@ -271,10 +280,7 @@ function updateUI(state) {
       overlayTitle.textContent = "Game Over";
       overlaySubtitle.textContent = "You ran out of tries. Give it another shot.";
       overlayActions.append(
-        createButton("Retry Level", "btn-danger", () => {
-          player.reset();
-          stateManager.setState(GAME_STATES.PLAYING);
-        }),
+        createButton("Retry Level", "btn-danger", () => startLevel(gameData.level)),
         createButton("Main Menu", "", () => {
           stateManager.setState(GAME_STATES.MENU);
         })
@@ -286,11 +292,7 @@ function updateUI(state) {
       overlayTitle.textContent = "Victory!";
       overlaySubtitle.textContent = "You cleared all levels.";
       overlayActions.append(
-        createButton("Play Again", "btn-primary", () => {
-          gameData.level = 1;
-          player.reset();
-          stateManager.setState(GAME_STATES.PLAYING);
-        }),
+        createButton("Play Again", "btn-primary", () => startLevel(1)),
         createButton("Main Menu", "", () => {
           stateManager.setState(GAME_STATES.MENU);
         })
@@ -456,9 +458,7 @@ window.addEventListener("keydown", (event) => {
 
   if (stateManager.is(GAME_STATES.MENU) && (key === "enter" || key === " ")) {
     event.preventDefault();
-    gameData.level = 1;
-    player.reset();
-    stateManager.setState(GAME_STATES.PLAYING);
+    startLevel(1);
   } else if (stateManager.is(GAME_STATES.PLAYING) && (key === "p" || key === "escape")) {
     stateManager.setState(GAME_STATES.PAUSED);
   } else if (stateManager.is(GAME_STATES.PAUSED) && (key === "p" || key === "escape")) {
