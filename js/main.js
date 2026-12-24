@@ -4,6 +4,7 @@ const ctx = canvas.getContext("2d", { alpha: false });
 const hud = document.getElementById("hud");
 const hudState = document.getElementById("hudState");
 const hudLevel = document.getElementById("hudLevel");
+const hudLives = document.getElementById("hudLives");
 const overlay = document.getElementById("overlay");
 const overlayEyebrow = document.getElementById("overlayEyebrow");
 const overlayTitle = document.getElementById("overlayTitle");
@@ -31,6 +32,8 @@ const screen = {
 
 const gameData = {
   level: 1,
+  lives: 3,
+  maxLives: 3,
 };
 
 const input = {
@@ -56,6 +59,8 @@ const player = new Player({
 let currentLevel = null;
 let platforms = [];
 let triggerZones = [];
+let checkpoints = [];
+let hazards = [];
 let exitPortal = null;
 let worldBounds = {
   left: 0,
@@ -85,6 +90,8 @@ function loadLevel(levelNumber) {
 
   platforms = currentLevel.platforms;
   triggerZones = currentLevel.triggerZones;
+  checkpoints = currentLevel.checkpoints || [];
+  hazards = currentLevel.hazards || [];
   exitPortal = currentLevel.portal;
 
   worldBounds = {
@@ -206,14 +213,49 @@ function clearInput() {
 
 function startLevel(levelNumber) {
   gameData.level = levelNumber;
+  gameData.lives = gameData.maxLives;
   clearInput();
   loadLevel(levelNumber);
   stateManager.setState(GAME_STATES.PLAYING);
 }
 
+function handleHazardHit() {
+  gameData.lives -= 1;
+  hudLives.textContent = `Lives: ${gameData.lives}`;
+
+  if (gameData.lives <= 0) {
+    stateManager.setState(GAME_STATES.GAME_OVER);
+    return;
+  }
+
+  // Respawn at initial spawn or last activated checkpoint
+  clearInput();
+  player.reset();
+  camera.clearShift();
+  camera.snapTo(player);
+}
+
+function updateCheckpointsAndHazards() {
+  for (const cp of checkpoints) {
+    if (!cp.activated && cp.contains(player)) {
+      cp.activated = true;
+      player.spawnX = cp.x;
+      player.spawnY = GAME_CONFIG.groundY - player.height;
+    }
+  }
+
+  for (const hazard of hazards) {
+    if (hazard.contains(player)) {
+      handleHazardHit();
+      return;
+    }
+  }
+}
+
 function updateUI(state) {
   hudState.textContent = state.replace("_", " ");
   hudLevel.textContent = currentLevel ? currentLevel.name : `Level ${gameData.level}`;
+  hudLives.textContent = `Lives: ${gameData.lives}`;
 
   overlayActions.innerHTML = "";
 
@@ -390,6 +432,8 @@ function render() {
   drawGrid();
   drawTriggerZones();
   drawGround();
+  for (const cp of checkpoints) cp.draw(ctx);
+  for (const hazard of hazards) hazard.draw(ctx);
   drawPlatforms();
   if (exitPortal) exitPortal.draw(ctx);
   player.draw(ctx);
@@ -411,6 +455,7 @@ function gameLoop(now) {
     updatePlatforms(dt);
     player.update(dt, input, platforms, worldBounds);
     updateTriggerZones();
+    updateCheckpointsAndHazards();
     camera.update(dt, player);
 
     if (exitPortal) {

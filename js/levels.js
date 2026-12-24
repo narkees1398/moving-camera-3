@@ -54,6 +54,14 @@ function createLevel(levelNumber) {
           shiftY: 0,
         }),
       ],
+      checkpoints: [
+        new Checkpoint(1090, groundY - 68),
+      ],
+      hazards: [
+        new Hazard(620, groundY - 24, 120, 24, { type: "spikes" }),
+        new Hazard(1560, groundY - 24, 140, 24, { type: "spikes" }),
+        new Hazard(1920, groundY - 24, 100, 24, { type: "spikes" }),
+      ],
       portal: new Portal(2410, groundY - 84),
     };
   }
