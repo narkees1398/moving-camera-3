@@ -35,10 +35,14 @@ class Player {
     this.facing = 1; // 1 = right, -1 = left
     this.color = config.color ?? "#3b82f6";
 
-    // Visual animation state (squash & stretch)
+    // Visual animation state (idle, walk, jump, fall, land)
     this.scaleX = 1;
     this.scaleY = 1;
     this.wasGrounded = false;
+    this.animState = "idle";
+    this.animTime = 0;
+    this.landTimer = 0;
+    this.tilt = 0;
   }
 
   reset() {
@@ -122,12 +126,32 @@ class Player {
     // World boundary restrictions (includes ground floor at bounds.bottom)
     Physics.applyWorldBounds(this, bounds);
 
-    // Landing squash
+    // Landing squash & state
     if (this.grounded && !this.wasGrounded) {
-      this.scaleX = 1.2;
-      this.scaleY = 0.82;
+      this.scaleX = 1.22;
+      this.scaleY = 0.78;
+      this.landTimer = 0.12;
     }
     this.wasGrounded = this.grounded;
+    if (this.landTimer > 0) {
+      this.landTimer = Math.max(0, this.landTimer - dt);
+    }
+
+    // Determine animation state
+    this.animTime += dt;
+    if (!this.grounded) {
+      this.animState = this.vy < 0 ? "jump" : "fall";
+    } else if (this.landTimer > 0) {
+      this.animState = "land";
+    } else if (Math.abs(this.vx) > 20) {
+      this.animState = "walk";
+    } else {
+      this.animState = "idle";
+    }
+
+    // Subtle forward lean when walking
+    const targetTilt = this.animState === "walk" ? Math.sign(this.vx) * 0.08 : 0;
+    this.tilt += (targetTilt - this.tilt) * (1 - Math.exp(-12 * dt));
 
     // Smoothly relax squash & stretch back to (1, 1)
     const relax = 1 - Math.exp(-14 * dt);
@@ -142,15 +166,46 @@ class Player {
     const anchorX = this.x + this.width / 2;
     const anchorY = this.y + this.height;
     ctx.translate(anchorX, anchorY);
-    ctx.scale(this.scaleX, this.scaleY);
+    ctx.rotate(this.tilt);
+
+    let animScaleX = this.scaleX;
+    let animScaleY = this.scaleY;
+    let bobY = 0;
+
+    if (this.animState === "idle") {
+      // Gentle breathing
+      animScaleY *= 1 + Math.sin(this.animTime * 3.2) * 0.025;
+      animScaleX *= 1 - Math.sin(this.animTime * 3.2) * 0.015;
+    } else if (this.animState === "walk") {
+      // Bouncy stride bob
+      bobY = -Math.abs(Math.sin(this.animTime * 12)) * 4;
+    } else if (this.animState === "jump") {
+      animScaleX *= 0.92;
+      animScaleY *= 1.08;
+    } else if (this.animState === "fall") {
+      animScaleX *= 0.95;
+      animScaleY *= 1.05;
+    }
+
+    ctx.translate(0, bobY);
+    ctx.scale(animScaleX, animScaleY);
 
     const drawX = -this.width / 2;
     const drawY = -this.height;
 
+    // Animated feet
+    const footStride = this.animState === "walk" ? Math.sin(this.animTime * 12) * 6 : 0;
+    const footLift = this.animState === "jump" ? -3 : 0;
+    ctx.fillStyle = "#1d4ed8";
+    ctx.beginPath();
+    ctx.roundRect(drawX + 5 + footStride, -6 + footLift, 11, 6, 3);
+    ctx.roundRect(drawX + this.width - 16 - footStride, -6 + footLift, 11, 6, 3);
+    ctx.fill();
+
     // Body
     ctx.fillStyle = this.color;
     ctx.beginPath();
-    ctx.roundRect(drawX, drawY, this.width, this.height, 8);
+    ctx.roundRect(drawX, drawY, this.width, this.height - 4, 8);
     ctx.fill();
 
     // Highlight border
@@ -158,10 +213,11 @@ class Player {
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Visor / eyes indicating facing direction
+    // Visor / eyes indicating facing direction & vertical state
     const eyeWidth = 14;
-    const eyeHeight = 8;
-    const eyeY = drawY + 14;
+    const eyeHeight = this.animState === "idle" && Math.sin(this.animTime * 1.7) > 0.97 ? 2 : 8;
+    const eyeOffsetY = this.animState === "jump" ? -2 : this.animState === "fall" ? 3 : 0;
+    const eyeY = drawY + 14 + eyeOffsetY + (8 - eyeHeight) / 2;
     const eyeX =
       this.facing === 1
         ? drawX + this.width - eyeWidth - 6
