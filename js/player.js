@@ -52,7 +52,7 @@ class Player {
     return current + Math.sign(target - current) * maxDelta;
   }
 
-  update(dt, input, groundY, worldWidth) {
+  update(dt, input, platforms, bounds) {
     // Horizontal smooth acceleration / deceleration
     let moveDir = 0;
     if (input.left) moveDir -= 1;
@@ -103,27 +103,15 @@ class Player {
     // Apply gravity
     this.vy = Math.min(this.vy + this.gravity * dt, this.maxFallSpeed);
 
-    // Integrate position
+    // Axis-separated movement & collision resolution
     this.x += this.vx * dt;
+    Physics.resolveHorizontalCollisions(this, platforms);
+
     this.y += this.vy * dt;
+    Physics.resolveVerticalCollisions(this, platforms);
 
-    // Clamp horizontally within world bounds
-    if (this.x < 0) {
-      this.x = 0;
-      this.vx = 0;
-    } else if (this.x + this.width > worldWidth) {
-      this.x = worldWidth - this.width;
-      this.vx = 0;
-    }
-
-    // Simple ground collision
-    if (this.y + this.height >= groundY) {
-      this.y = groundY - this.height;
-      this.vy = 0;
-      this.grounded = true;
-    } else {
-      this.grounded = false;
-    }
+    // World boundary restrictions (includes ground floor at bounds.bottom)
+    Physics.applyWorldBounds(this, bounds);
   }
 
   draw(ctx) {

@@ -45,10 +45,25 @@ const player = new Player({
   height: 56,
   spawnX: 120,
   spawnY: GAME_CONFIG.groundY - 56,
-  speed: 320,
+  speed: 340,
   gravity: 1600,
-  jumpForce: 620,
+  jumpForce: 640,
 });
+
+// Sample platforms for testing collision detection
+const platforms = [
+  { x: 260, y: 520, width: 180, height: 24 },
+  { x: 520, y: 440, width: 200, height: 24 },
+  { x: 800, y: 360, width: 180, height: 24 },
+  { x: 980, y: 500, width: 180, height: 24 },
+];
+
+const worldBounds = {
+  left: 0,
+  top: 0,
+  right: GAME_CONFIG.baseWidth,
+  bottom: GAME_CONFIG.groundY,
+};
 
 function configureContext() {
   ctx.imageSmoothingEnabled = true;
@@ -247,6 +262,25 @@ function drawGround() {
   ctx.restore();
 }
 
+function drawPlatforms() {
+  ctx.save();
+  for (const p of platforms) {
+    ctx.fillStyle = "#2b374e";
+    ctx.beginPath();
+    ctx.roundRect(p.x, p.y, p.width, p.height, 6);
+    ctx.fill();
+
+    ctx.strokeStyle = "#647ea8";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Top surface highlight
+    ctx.fillStyle = "#7ea6e0";
+    ctx.fillRect(p.x + 4, p.y, p.width - 8, 3);
+  }
+  ctx.restore();
+}
+
 function drawDebugInfo() {
   if (!stateManager.is(GAME_STATES.PLAYING)) return;
 
@@ -267,6 +301,7 @@ function render() {
   drawBackground();
   drawGrid();
   drawGround();
+  drawPlatforms();
   player.draw(ctx);
   drawDebugInfo();
 }
@@ -280,7 +315,7 @@ function gameLoop(now) {
   lastTime = now;
 
   if (stateManager.is(GAME_STATES.PLAYING)) {
-    player.update(dt, input, GAME_CONFIG.groundY, screen.width);
+    player.update(dt, input, platforms, worldBounds);
   }
 
   render();
