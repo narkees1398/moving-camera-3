@@ -5,6 +5,7 @@ class TriggerZone {
     this.width = width;
     this.height = height;
 
+    this.id = options.id ?? null;
     this.label = options.label ?? "Camera Zone";
     this.shiftX = options.shiftX ?? 0;
     this.shiftY = options.shiftY ?? 0;

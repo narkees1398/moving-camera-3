@@ -53,16 +53,44 @@ const player = new Player({
 });
 
 // Reusable platform instances spanning the wider world
+// Platforms with `triggerId` dynamically slide/shift when that camera trigger activates
 const platforms = [
   new Platform(260, 520, 180, 24),
-  new Platform(520, 440, 200, 20, { type: "one-way" }),
-  new Platform(800, 360, 180, 24),
+  new Platform(520, 440, 200, 20, {
+    type: "one-way",
+    triggerId: "zone-right",
+    shiftX: 80,
+    shiftY: -40,
+  }),
+  new Platform(800, 360, 180, 24, {
+    triggerId: "zone-right",
+    shiftX: 120,
+    shiftY: 0,
+  }),
   new Platform(1060, 480, 200, 20, { type: "one-way" }),
-  new Platform(1360, 420, 220, 24),
-  new Platform(1680, 340, 180, 20, { type: "one-way" }),
+  new Platform(1360, 420, 220, 24, {
+    triggerId: "zone-ahead",
+    shiftX: 0,
+    shiftY: -90,
+  }),
+  new Platform(1680, 340, 180, 20, {
+    type: "one-way",
+    triggerId: "zone-ahead",
+    shiftX: -80,
+    shiftY: 60,
+  }),
   new Platform(1960, 460, 220, 24),
-  new Platform(2280, 380, 200, 20, { type: "one-way" }),
-  new Platform(2580, 500, 240, 24),
+  new Platform(2280, 380, 200, 20, {
+    type: "one-way",
+    triggerId: "zone-left",
+    shiftX: -90,
+    shiftY: -40,
+  }),
+  new Platform(2580, 500, 240, 24, {
+    triggerId: "zone-left",
+    shiftX: -120,
+    shiftY: 0,
+  }),
   new Platform(2900, 420, 180, 24),
 ];
 
@@ -85,19 +113,22 @@ const camera = new Camera({
 });
 camera.snapTo(player);
 
-// Camera trigger zones that shift the camera when entered
+// Camera trigger zones that shift the camera and transform linked platforms
 const triggerZones = [
   new TriggerZone(480, 320, 220, 300, {
+    id: "zone-right",
     label: "Shift Right (+200)",
     shiftX: 200,
     shiftY: 0,
   }),
   new TriggerZone(1320, 260, 260, 360, {
+    id: "zone-ahead",
     label: "Shift Ahead (+260)",
     shiftX: 260,
     shiftY: 0,
   }),
   new TriggerZone(2220, 260, 260, 360, {
+    id: "zone-left",
     label: "Shift Left (-180)",
     shiftX: -180,
     shiftY: 0,
@@ -118,12 +149,37 @@ function updateTriggerZones() {
     }
   }
 
+  // Activate or reset platforms linked to trigger zones
+  for (const platform of platforms) {
+    if (platform.triggerId) {
+      platform.setActive(matchedZone !== null && matchedZone.id === platform.triggerId);
+    }
+  }
+
   if (matchedZone) {
     camera.shift(matchedZone.shiftX, matchedZone.shiftY);
     activeZoneLabel = matchedZone.label;
   } else {
     camera.clearShift();
     activeZoneLabel = "None";
+  }
+}
+
+function updatePlatforms(dt) {
+  for (const platform of platforms) {
+    platform.update(dt);
+
+    // Carry the player smoothly if standing on top of a shifting platform
+    if (
+      player.grounded &&
+      (platform.dx !== 0 || platform.dy !== 0) &&
+      player.x + player.width > platform.x &&
+      player.x < platform.x + platform.width &&
+      Math.abs(player.y + player.height - (platform.y - platform.dy)) <= 6
+    ) {
+      player.x += platform.dx;
+      player.y += platform.dy;
+    }
   }
 }
 
@@ -380,6 +436,7 @@ function gameLoop(now) {
   lastTime = now;
 
   if (stateManager.is(GAME_STATES.PLAYING)) {
+    updatePlatforms(dt);
     player.update(dt, input, platforms, worldBounds);
     updateTriggerZones();
     camera.update(dt, player);
