@@ -1,0 +1,111 @@
+class Camera {
+  constructor(config = {}) {
+    this.viewportWidth = config.viewportWidth ?? 1280;
+    this.viewportHeight = config.viewportHeight ?? 720;
+    this.worldWidth = config.worldWidth ?? this.viewportWidth;
+    this.worldHeight = config.worldHeight ?? this.viewportHeight;
+
+    // Current top-left world coordinate of the camera viewport
+    this.x = 0;
+    this.y = 0;
+
+    // Target coordinate before smoothing
+    this.targetX = 0;
+    this.targetY = 0;
+
+    // Camera offsets (relative to centered player framing)
+    this.offsetX = config.offsetX ?? 0;
+    this.offsetY = config.offsetY ?? 0;
+
+    // Look-ahead shifting based on facing direction
+    this.lookAheadDistance = config.lookAheadDistance ?? 110;
+    this.currentLookAhead = 0;
+    this.lookAheadSpeed = config.lookAheadSpeed ?? 4.5;
+
+    // Smoothness (higher = snappier, lower = floatier)
+    this.smoothing = config.smoothing ?? 6.5;
+
+    // Optional manual shift (e.g. peek / cutscene / shake offset)
+    this.shiftX = 0;
+    this.shiftY = 0;
+  }
+
+  setWorldSize(width, height) {
+    this.worldWidth = width;
+    this.worldHeight = height;
+    this.clamp();
+  }
+
+  setOffset(x, y) {
+    this.offsetX = x;
+    this.offsetY = y;
+  }
+
+  shift(dx, dy) {
+    this.shiftX = dx;
+    this.shiftY = dy;
+  }
+
+  clearShift() {
+    this.shiftX = 0;
+    this.shiftY = 0;
+  }
+
+  computeTarget(target) {
+    const centerX = target.x + target.width / 2;
+    const centerY = target.y + target.height / 2;
+
+    const desiredX =
+      centerX - this.viewportWidth / 2 + this.offsetX + this.currentLookAhead + this.shiftX;
+    const desiredY =
+      centerY - this.viewportHeight / 2 + this.offsetY + this.shiftY;
+
+    const maxX = Math.max(0, this.worldWidth - this.viewportWidth);
+    const maxY = Math.max(0, this.worldHeight - this.viewportHeight);
+
+    this.targetX = Math.max(0, Math.min(desiredX, maxX));
+    this.targetY = Math.max(0, Math.min(desiredY, maxY));
+  }
+
+  snapTo(target) {
+    const facing = target.facing ?? 1;
+    this.currentLookAhead = facing * this.lookAheadDistance;
+    this.computeTarget(target);
+    this.x = this.targetX;
+    this.y = this.targetY;
+  }
+
+  update(dt, target) {
+    // Smoothly shift look-ahead in the direction the target faces
+    const desiredLookAhead = (target.facing ?? 1) * this.lookAheadDistance;
+    const lookAlpha = 1 - Math.exp(-this.lookAheadSpeed * dt);
+    this.currentLookAhead += (desiredLookAhead - this.currentLookAhead) * lookAlpha;
+
+    this.computeTarget(target);
+
+    // Frame-rate independent exponential smoothing
+    const alpha = 1 - Math.exp(-this.smoothing * dt);
+    this.x += (this.targetX - this.x) * alpha;
+    this.y += (this.targetY - this.y) * alpha;
+
+    this.clamp();
+  }
+
+  clamp() {
+    const maxX = Math.max(0, this.worldWidth - this.viewportWidth);
+    const maxY = Math.max(0, this.worldHeight - this.viewportHeight);
+    this.x = Math.max(0, Math.min(this.x, maxX));
+    this.y = Math.max(0, Math.min(this.y, maxY));
+  }
+
+  apply(ctx) {
+    ctx.save();
+    ctx.translate(-Math.round(this.x), -Math.round(this.y));
+  }
+
+  restore(ctx) {
+    ctx.restore();
+  }
+}
+
+window.Camera = Camera;

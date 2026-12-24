@@ -14,6 +14,8 @@ const overlayActions = document.getElementById("overlayActions");
 const GAME_CONFIG = {
   baseWidth: 1280,
   baseHeight: 720,
+  worldWidth: 3200,
+  worldHeight: 720,
   gridSize: 40,
   padding: 32,
   totalLevels: 3,
@@ -50,20 +52,38 @@ const player = new Player({
   jumpForce: 640,
 });
 
-// Reusable platform instances (solid & one-way)
+// Reusable platform instances spanning the wider world
 const platforms = [
   new Platform(260, 520, 180, 24),
   new Platform(520, 440, 200, 20, { type: "one-way" }),
   new Platform(800, 360, 180, 24),
-  new Platform(980, 500, 180, 20, { type: "one-way" }),
+  new Platform(1060, 480, 200, 20, { type: "one-way" }),
+  new Platform(1360, 420, 220, 24),
+  new Platform(1680, 340, 180, 20, { type: "one-way" }),
+  new Platform(1960, 460, 220, 24),
+  new Platform(2280, 380, 200, 20, { type: "one-way" }),
+  new Platform(2580, 500, 240, 24),
+  new Platform(2900, 420, 180, 24),
 ];
 
 const worldBounds = {
   left: 0,
   top: 0,
-  right: GAME_CONFIG.baseWidth,
+  right: GAME_CONFIG.worldWidth,
   bottom: GAME_CONFIG.groundY,
 };
+
+const camera = new Camera({
+  viewportWidth: GAME_CONFIG.baseWidth,
+  viewportHeight: GAME_CONFIG.baseHeight,
+  worldWidth: GAME_CONFIG.worldWidth,
+  worldHeight: GAME_CONFIG.worldHeight,
+  offsetX: 0,
+  offsetY: 0,
+  lookAheadDistance: 120,
+  smoothing: 6.5,
+});
+camera.snapTo(player);
 
 function configureContext() {
   ctx.imageSmoothingEnabled = true;
@@ -223,22 +243,25 @@ function drawBackground() {
 }
 
 function drawGrid() {
-  const { width, height } = screen;
   const step = GAME_CONFIG.gridSize;
+  const startX = Math.floor(camera.x / step) * step;
+  const endX = camera.x + screen.width + step;
+  const startY = Math.floor(camera.y / step) * step;
+  const endY = camera.y + screen.height + step;
 
   ctx.save();
   ctx.strokeStyle = "rgba(255, 255, 255, 0.05)";
   ctx.lineWidth = 1;
   ctx.beginPath();
 
-  for (let x = step; x < width; x += step) {
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, height);
+  for (let x = startX; x < endX; x += step) {
+    ctx.moveTo(x, startY);
+    ctx.lineTo(x, endY);
   }
 
-  for (let y = step; y < height; y += step) {
-    ctx.moveTo(0, y);
-    ctx.lineTo(width, y);
+  for (let y = startY; y < endY; y += step) {
+    ctx.moveTo(startX, y);
+    ctx.lineTo(endX, y);
   }
 
   ctx.stroke();
@@ -246,18 +269,18 @@ function drawGrid() {
 }
 
 function drawGround() {
-  const { width, height } = screen;
   const groundY = GAME_CONFIG.groundY;
+  const worldWidth = GAME_CONFIG.worldWidth;
 
   ctx.save();
   ctx.fillStyle = "#222b3d";
-  ctx.fillRect(0, groundY, width, height - groundY);
+  ctx.fillRect(0, groundY, worldWidth, GAME_CONFIG.worldHeight - groundY);
 
   ctx.strokeStyle = "#4b628c";
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.moveTo(0, groundY);
-  ctx.lineTo(width, groundY);
+  ctx.lineTo(worldWidth, groundY);
   ctx.stroke();
   ctx.restore();
 }
@@ -272,12 +295,12 @@ function drawDebugInfo() {
   if (!stateManager.is(GAME_STATES.PLAYING)) return;
 
   ctx.save();
-  ctx.fillStyle = "rgba(230, 233, 239, 0.7)";
+  ctx.fillStyle = "rgba(230, 233, 239, 0.72)";
   ctx.font = "14px system-ui, sans-serif";
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
   ctx.fillText(
-    `Player: (${Math.round(player.x)}, ${Math.round(player.y)}) | v: (${Math.round(player.vx)}, ${Math.round(player.vy)}) | Grounded: ${player.grounded}`,
+    `Player: (${Math.round(player.x)}, ${Math.round(player.y)}) | Camera: (${Math.round(camera.x)}, ${Math.round(camera.y)}) | LookAhead: ${Math.round(camera.currentLookAhead)}px`,
     24,
     60
   );
@@ -286,10 +309,16 @@ function drawDebugInfo() {
 
 function render() {
   drawBackground();
+
+  // World-space rendering transformed by the moving camera
+  camera.apply(ctx);
   drawGrid();
   drawGround();
   drawPlatforms();
   player.draw(ctx);
+  camera.restore(ctx);
+
+  // Screen-space HUD/debug
   drawDebugInfo();
 }
 
@@ -303,6 +332,7 @@ function gameLoop(now) {
 
   if (stateManager.is(GAME_STATES.PLAYING)) {
     player.update(dt, input, platforms, worldBounds);
+    camera.update(dt, player);
   }
 
   render();
