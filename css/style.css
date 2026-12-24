@@ -70,6 +70,12 @@ body {
   color: #cfe0ff;
 }
 
+.hud-badge.timer-warning {
+  color: #fecaca;
+  border-color: rgba(248, 113, 113, 0.75);
+  background: rgba(127, 29, 29, 0.75);
+}
+
 .hud-actions {
   margin-left: auto;
   display: flex;

@@ -72,6 +72,7 @@ function createLevel(levelNumber) {
       worldWidth: 3200,
       worldHeight: 720,
       groundY,
+      timeLimit: 60, // seconds
       spawn: { x: 100, y: groundY - 56 },
       platforms: [
         // Opening climb

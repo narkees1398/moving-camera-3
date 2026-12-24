@@ -5,6 +5,7 @@ const hud = document.getElementById("hud");
 const hudState = document.getElementById("hudState");
 const hudLevel = document.getElementById("hudLevel");
 const hudLives = document.getElementById("hudLives");
+const hudTimer = document.getElementById("hudTimer");
 const overlay = document.getElementById("overlay");
 const overlayEyebrow = document.getElementById("overlayEyebrow");
 const overlayTitle = document.getElementById("overlayTitle");
@@ -34,6 +35,8 @@ const gameData = {
   level: 1,
   lives: 3,
   maxLives: 3,
+  timeRemaining: null,
+  timedOut: false,
 };
 
 const input = {
@@ -109,6 +112,50 @@ function loadLevel(levelNumber) {
   camera.clearShift();
   camera.snapTo(player);
   activeZoneLabel = "None";
+
+  // Initialize countdown timer if the level defines a timeLimit
+  gameData.timeRemaining =
+    typeof currentLevel.timeLimit === "number" ? currentLevel.timeLimit : null;
+  gameData.timedOut = false;
+  updateTimerDisplay();
+}
+
+function formatTime(seconds) {
+  const clamped = Math.max(0, Math.ceil(seconds));
+  const mins = Math.floor(clamped / 60);
+  const secs = clamped % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+function updateTimerDisplay() {
+  if (gameData.timeRemaining === null) {
+    hudTimer.classList.add("hidden");
+    hudTimer.classList.remove("timer-warning");
+    return;
+  }
+
+  hudTimer.classList.remove("hidden");
+  hudTimer.textContent = `Time: ${formatTime(gameData.timeRemaining)}`;
+  if (gameData.timeRemaining <= 10) {
+    hudTimer.classList.add("timer-warning");
+  } else {
+    hudTimer.classList.remove("timer-warning");
+  }
+}
+
+function updateTimer(dt) {
+  if (gameData.timeRemaining === null) return;
+
+  gameData.timeRemaining -= dt;
+  if (gameData.timeRemaining <= 0) {
+    gameData.timeRemaining = 0;
+    gameData.timedOut = true;
+    updateTimerDisplay();
+    stateManager.setState(GAME_STATES.GAME_OVER);
+    return;
+  }
+
+  updateTimerDisplay();
 }
 
 loadLevel(gameData.level);
@@ -332,8 +379,10 @@ function updateUI(state) {
 
     case GAME_STATES.GAME_OVER:
       overlayEyebrow.textContent = `Level ${gameData.level}`;
-      overlayTitle.textContent = "Game Over";
-      overlaySubtitle.textContent = "You ran out of tries. Give it another shot.";
+      overlayTitle.textContent = gameData.timedOut ? "Time's Up!" : "Game Over";
+      overlaySubtitle.textContent = gameData.timedOut
+        ? "You ran out of time. Try to beat the clock!"
+        : "You ran out of tries. Give it another shot.";
       overlayActions.append(
         createButton("Retry Level", "btn-danger", () => startLevel(gameData.level)),
         createButton("Main Menu", "", () => {
@@ -465,6 +514,12 @@ function gameLoop(now) {
   lastTime = now;
 
   if (stateManager.is(GAME_STATES.PLAYING)) {
+    updateTimer(dt);
+    if (!stateManager.is(GAME_STATES.PLAYING)) {
+      render();
+      requestAnimationFrame(gameLoop);
+      return;
+    }
     updatePlatforms(dt);
     player.update(dt, input, platforms, worldBounds);
     updateTriggerZones();
