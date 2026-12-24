@@ -66,6 +66,99 @@ function createLevel(levelNumber) {
     };
   }
 
+  if (levelNumber === 2) {
+    return {
+      name: "Level 2 – Shifting Geometry",
+      worldWidth: 3200,
+      worldHeight: 720,
+      groundY,
+      spawn: { x: 100, y: groundY - 56 },
+      platforms: [
+        // Opening climb
+        new Platform(220, 530, 160, 24),
+        new Platform(450, 460, 150, 20, {
+          type: "one-way",
+          triggerId: "l2-zone-1",
+          shiftX: 60,
+          shiftY: -50,
+        }),
+        new Platform(680, 390, 160, 24, {
+          triggerId: "l2-zone-1",
+          shiftX: 110,
+          shiftY: 30,
+        }),
+        new Platform(920, 470, 160, 20, { type: "one-way" }),
+
+        // Mid-section shifting bridge
+        new Platform(1120, groundY - 12, 140, 12),
+        new Platform(1340, 440, 150, 24, {
+          triggerId: "l2-zone-2",
+          shiftX: 0,
+          shiftY: -90,
+        }),
+        new Platform(1570, 360, 160, 20, {
+          type: "one-way",
+          triggerId: "l2-zone-2",
+          shiftX: -70,
+          shiftY: 50,
+        }),
+        new Platform(1810, 430, 160, 24, {
+          triggerId: "l2-zone-2",
+          shiftX: 90,
+          shiftY: -40,
+        }),
+
+        // Final inverted-perspective gauntlet
+        new Platform(2100, 510, 160, 24),
+        new Platform(2340, 420, 160, 20, {
+          type: "one-way",
+          triggerId: "l2-zone-3",
+          shiftX: -80,
+          shiftY: -40,
+        }),
+        new Platform(2580, 360, 170, 24, {
+          triggerId: "l2-zone-3",
+          shiftX: -110,
+          shiftY: 40,
+        }),
+        new Platform(2820, 460, 160, 24),
+      ],
+      triggerZones: [
+        new TriggerZone(400, 280, 280, 340, {
+          id: "l2-zone-1",
+          label: "Shift Right (+200)",
+          shiftX: 200,
+          shiftY: 0,
+        }),
+        new TriggerZone(1300, 240, 340, 380, {
+          id: "l2-zone-2",
+          label: "Wide Peek (+260)",
+          shiftX: 260,
+          shiftY: 0,
+        }),
+        new TriggerZone(2280, 240, 300, 380, {
+          id: "l2-zone-3",
+          label: "Pull Back (-180)",
+          shiftX: -180,
+          shiftY: 0,
+        }),
+      ],
+      checkpoints: [
+        new Checkpoint(1170, groundY - 68),
+        new Checkpoint(2160, 510 - 68),
+      ],
+      hazards: [
+        new Hazard(500, groundY - 24, 160, 24, { type: "spikes" }),
+        new Hazard(780, groundY - 24, 160, 24, { type: "spikes" }),
+        new Hazard(1400, groundY - 24, 220, 24, { type: "spikes" }),
+        new Hazard(1760, groundY - 24, 180, 24, { type: "spikes" }),
+        new Hazard(2360, groundY - 24, 240, 24, { type: "spikes" }),
+        new Hazard(2700, groundY - 24, 160, 24, { type: "spikes" }),
+      ],
+      portal: new Portal(3010, groundY - 84),
+    };
+  }
+
   // Fallback for later levels (reuses Level 1 layout for now)
   return createLevel(1);
 }
