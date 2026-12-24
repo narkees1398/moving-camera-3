@@ -17,6 +17,7 @@ const GAME_CONFIG = {
   gridSize: 40,
   padding: 32,
   totalLevels: 3,
+  groundY: 620,
 };
 
 const screen = {
@@ -30,7 +31,23 @@ const gameData = {
   level: 1,
 };
 
+const input = {
+  left: false,
+  right: false,
+  jump: false,
+};
+
 const stateManager = new StateManager(GAME_STATES.MENU);
+
+const player = new Player({
+  width: 40,
+  height: 56,
+  spawnX: 120,
+  spawnY: GAME_CONFIG.groundY - 56,
+  speed: 320,
+  gravity: 1600,
+  jumpForce: 620,
+});
 
 function configureContext() {
   ctx.imageSmoothingEnabled = true;
@@ -100,6 +117,7 @@ function updateUI(state) {
       overlayActions.append(
         createButton("Start Game", "btn-primary", () => {
           gameData.level = 1;
+          player.reset();
           stateManager.setState(GAME_STATES.PLAYING);
         })
       );
@@ -127,6 +145,7 @@ function updateUI(state) {
         overlayActions.append(
           createButton("Next Level", "btn-success", () => {
             gameData.level += 1;
+            player.reset();
             stateManager.setState(GAME_STATES.PLAYING);
           })
         );
@@ -150,6 +169,7 @@ function updateUI(state) {
       overlaySubtitle.textContent = "You ran out of tries. Give it another shot.";
       overlayActions.append(
         createButton("Retry Level", "btn-danger", () => {
+          player.reset();
           stateManager.setState(GAME_STATES.PLAYING);
         }),
         createButton("Main Menu", "", () => {
@@ -165,6 +185,7 @@ function updateUI(state) {
       overlayActions.append(
         createButton("Play Again", "btn-primary", () => {
           gameData.level = 1;
+          player.reset();
           stateManager.setState(GAME_STATES.PLAYING);
         }),
         createButton("Main Menu", "", () => {
@@ -208,42 +229,61 @@ function drawGrid() {
   ctx.restore();
 }
 
-function drawFrameOverlay() {
+function drawGround() {
   const { width, height } = screen;
-  const state = stateManager.getState();
+  const groundY = GAME_CONFIG.groundY;
 
   ctx.save();
-  ctx.strokeStyle = "rgba(120, 180, 255, 0.18)";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(24, 24, width - 48, height - 48);
+  ctx.fillStyle = "#222b3d";
+  ctx.fillRect(0, groundY, width, height - groundY);
 
-  ctx.strokeStyle = "rgba(120, 180, 255, 0.25)";
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = "#4b628c";
+  ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(width / 2 - 12, height / 2);
-  ctx.lineTo(width / 2 + 12, height / 2);
-  ctx.moveTo(width / 2, height / 2 - 12);
-  ctx.lineTo(width / 2, height / 2 + 12);
+  ctx.moveTo(0, groundY);
+  ctx.lineTo(width, groundY);
   ctx.stroke();
+  ctx.restore();
+}
 
-  if (state === GAME_STATES.PLAYING) {
-    ctx.fillStyle = "rgba(230, 233, 239, 0.75)";
-    ctx.font = "16px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(
-      `Active Gameplay — Level ${gameData.level} (Press P or Esc to pause)`,
-      width / 2,
-      height / 2 + 32
-    );
-  }
+function drawDebugInfo() {
+  if (!stateManager.is(GAME_STATES.PLAYING)) return;
+
+  ctx.save();
+  ctx.fillStyle = "rgba(230, 233, 239, 0.7)";
+  ctx.font = "14px system-ui, sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  ctx.fillText(
+    `Player: (${Math.round(player.x)}, ${Math.round(player.y)}) | v: (${Math.round(player.vx)}, ${Math.round(player.vy)}) | Grounded: ${player.grounded}`,
+    24,
+    60
+  );
   ctx.restore();
 }
 
 function render() {
   drawBackground();
   drawGrid();
-  drawFrameOverlay();
+  drawGround();
+  player.draw(ctx);
+  drawDebugInfo();
+}
+
+// Game loop
+let lastTime = performance.now();
+
+function gameLoop(now) {
+  const rawDt = (now - lastTime) / 1000;
+  const dt = Math.min(rawDt, 0.05); // clamp dt to keep physics stable
+  lastTime = now;
+
+  if (stateManager.is(GAME_STATES.PLAYING)) {
+    player.update(dt, input, GAME_CONFIG.groundY, screen.width);
+  }
+
+  render();
+  requestAnimationFrame(gameLoop);
 }
 
 // Wire HUD buttons for quick state testing
@@ -260,13 +300,18 @@ document.getElementById("btnVictory").addEventListener("click", () => {
   stateManager.setState(GAME_STATES.VICTORY);
 });
 
-// Keyboard shortcuts
+// Keyboard input & shortcuts
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
+
+  if (key === "arrowleft" || key === "a") input.left = true;
+  if (key === "arrowright" || key === "d") input.right = true;
+  if (key === "arrowup" || key === "w" || key === " ") input.jump = true;
 
   if (stateManager.is(GAME_STATES.MENU) && (key === "enter" || key === " ")) {
     event.preventDefault();
     gameData.level = 1;
+    player.reset();
     stateManager.setState(GAME_STATES.PLAYING);
   } else if (stateManager.is(GAME_STATES.PLAYING) && (key === "p" || key === "escape")) {
     stateManager.setState(GAME_STATES.PAUSED);
@@ -275,10 +320,17 @@ window.addEventListener("keydown", (event) => {
   }
 });
 
-// Subscribe UI + canvas re-render to state changes
+window.addEventListener("keyup", (event) => {
+  const key = event.key.toLowerCase();
+
+  if (key === "arrowleft" || key === "a") input.left = false;
+  if (key === "arrowright" || key === "d") input.right = false;
+  if (key === "arrowup" || key === "w" || key === " ") input.jump = false;
+});
+
+// Subscribe UI to state changes
 stateManager.subscribe((nextState) => {
   updateUI(nextState);
-  render();
 });
 
 window.addEventListener("resize", resizeCanvas);
@@ -286,3 +338,4 @@ window.addEventListener("resize", resizeCanvas);
 // Initialize
 updateUI(stateManager.getState());
 resizeCanvas();
+requestAnimationFrame(gameLoop);
