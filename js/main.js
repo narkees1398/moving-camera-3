@@ -351,9 +351,11 @@ function updateUI(state) {
     case GAME_STATES.MENU:
       overlayEyebrow.textContent = "Moving Camera";
       overlayTitle.textContent = "Main Menu";
-      overlaySubtitle.textContent = "Press Start or Enter to begin.";
+      overlaySubtitle.textContent = "Choose a level or press Enter to start from Level 1.";
       overlayActions.append(
-        createButton("Start Game", "btn-primary", () => startLevel(1))
+        createButton("Start Game", "btn-primary", () => startLevel(1)),
+        createButton("Level 1", "", () => startLevel(1)),
+        createButton("Level 2", "", () => startLevel(2))
       );
       break;
 
@@ -564,7 +566,10 @@ function gameLoop(now) {
   requestAnimationFrame(gameLoop);
 }
 
-// Wire HUD buttons for quick state testing
+// Wire HUD buttons
+document.getElementById("btnRestart").addEventListener("click", () => {
+  startLevel(gameData.level);
+});
 document.getElementById("btnPause").addEventListener("click", () => {
   stateManager.setState(GAME_STATES.PAUSED);
 });
@@ -602,6 +607,11 @@ window.addEventListener("keydown", (event) => {
     stateManager.setState(GAME_STATES.PAUSED);
   } else if (stateManager.is(GAME_STATES.PAUSED) && (key === "p" || key === "escape")) {
     stateManager.setState(GAME_STATES.PLAYING);
+  } else if (
+    (stateManager.is(GAME_STATES.PLAYING) || stateManager.is(GAME_STATES.PAUSED)) &&
+    key === "r"
+  ) {
+    startLevel(gameData.level);
   }
 });
 
