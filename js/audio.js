@@ -2,6 +2,10 @@ class SoundManager {
   constructor() {
     this.ctx = null;
     this.muted = false;
+    this.sfxVolume = 1.0;
+    this.musicVolume = 1.0;
+    this.musicTimer = null;
+    this.musicStep = 0;
   }
 
   ensureContext() {
@@ -20,12 +24,43 @@ class SoundManager {
 
   toggleMute() {
     this.muted = !this.muted;
+    if (this.muted) {
+      this.stopMusic();
+    }
     return this.muted;
   }
 
-  playTone({ freq = 440, endFreq = null, duration = 0.12, type = "sine", gain = 0.12 } = {}) {
+  startMusic() {
+    if (this.muted || this.musicTimer) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
+
+    // Gentle ambient arpeggio notes (C minor / pentatonic feel)
+    const notes = [261.63, 311.13, 392.0, 466.16, 392.0, 311.13, 233.08, 311.13];
+    this.musicTimer = setInterval(() => {
+      if (this.muted || this.musicVolume <= 0) return;
+      const freq = notes[this.musicStep % notes.length];
+      this.playTone({ freq, duration: 0.28, type: "sine", gain: 0.035 * this.musicVolume, isMusic: true });
+      if (this.musicStep % 4 === 0) {
+        this.playTone({ freq: freq * 0.5, duration: 0.45, type: "triangle", gain: 0.04 * this.musicVolume, isMusic: true });
+      }
+      this.musicStep += 1;
+    }, 340);
+  }
+
+  stopMusic() {
+    if (this.musicTimer) {
+      clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
+  }
+
+  playTone({ freq = 440, endFreq = null, duration = 0.12, type = "sine", gain = 0.12, isMusic = false } = {}) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const scaledGain = isMusic ? gain : gain * this.sfxVolume;
+    if (scaledGain <= 0.001) return;
 
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
@@ -37,7 +72,7 @@ class SoundManager {
       osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
     }
 
-    vol.gain.setValueAtTime(gain, now);
+    vol.gain.setValueAtTime(scaledGain, now);
     vol.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
     osc.connect(vol);
@@ -53,6 +88,11 @@ class SoundManager {
 
   playCheckpoint() {
     this.playTone({ freq: 523.25, endFreq: 783.99, duration: 0.18, type: "sine", gain: 0.14 });
+  }
+
+  playCollect() {
+    this.playTone({ freq: 659.25, duration: 0.07, type: "sine", gain: 0.12 });
+    setTimeout(() => this.playTone({ freq: 987.77, duration: 0.11, type: "sine", gain: 0.12 }), 55);
   }
 
   playTrigger() {

@@ -33,13 +33,54 @@ const screen = {
   dpr: 1,
 };
 
+const PROGRESS_STORAGE_KEY = "movingCamera_progress_v1";
+
+function loadProgress() {
+  try {
+    const raw = localStorage.getItem(PROGRESS_STORAGE_KEY);
+    if (!raw) return { unlockedLevel: 1, completedLevels: [], bestScore: 0, levelStats: {} };
+    const parsed = JSON.parse(raw);
+    return {
+      unlockedLevel: Math.max(1, Math.min(GAME_CONFIG.totalLevels, parsed.unlockedLevel || 1)),
+      completedLevels: Array.isArray(parsed.completedLevels) ? parsed.completedLevels : [],
+      bestScore: typeof parsed.bestScore === "number" ? parsed.bestScore : 0,
+      levelStats: parsed.levelStats && typeof parsed.levelStats === "object" ? parsed.levelStats : {},
+    };
+  } catch {
+    return { unlockedLevel: 1, completedLevels: [], bestScore: 0, levelStats: {} };
+  }
+}
+
+function saveProgress() {
+  try {
+    localStorage.setItem(
+      PROGRESS_STORAGE_KEY,
+      JSON.stringify({
+        unlockedLevel: gameData.unlockedLevel,
+        completedLevels: Array.from(gameData.completedLevels),
+        bestScore: gameData.bestScore,
+        levelStats: gameData.levelStats,
+      })
+    );
+  } catch {
+    // Ignore storage errors in restricted contexts
+  }
+}
+
+const savedProgress = loadProgress();
+
 const gameData = {
   level: 1,
   score: 0,
   lives: 3,
   maxLives: 3,
   timeRemaining: null,
+  levelElapsed: 0,
   timedOut: false,
+  unlockedLevel: savedProgress.unlockedLevel,
+  completedLevels: new Set(savedProgress.completedLevels),
+  bestScore: savedProgress.bestScore,
+  levelStats: savedProgress.levelStats,
 };
 
 const input = {
@@ -124,6 +165,7 @@ function loadLevel(levelNumber) {
   // Initialize countdown timer if the level defines a timeLimit
   gameData.timeRemaining =
     typeof currentLevel.timeLimit === "number" ? currentLevel.timeLimit : null;
+  gameData.levelElapsed = 0;
   gameData.timedOut = false;
   updateHudInfo();
   updateTimerDisplay();
@@ -330,7 +372,7 @@ function updateCheckpointsAndHazards(dt) {
       player.spawnY = GAME_CONFIG.groundY - player.height;
       gameData.score += 100;
       updateHudInfo();
-      if (window.soundManager) window.soundManager.playCheckpoint();
+      if (window.soundManager) window.soundManager.playCollect();
     }
   }
 
@@ -344,7 +386,7 @@ function updateCheckpointsAndHazards(dt) {
         gameData.score += item.value;
       }
       updateHudInfo();
-      if (window.soundManager) window.soundManager.playCheckpoint();
+      if (window.soundManager) window.soundManager.playCollect();
     }
   }
 
@@ -357,6 +399,57 @@ function updateCheckpointsAndHazards(dt) {
   }
 }
 
+const settings = {
+  showDebug: true,
+};
+
+function createSettingsPanel() {
+  const panel = document.createElement("div");
+  panel.className = "settings-panel";
+
+  const makeSlider = (labelText, initialValue, onChange) => {
+    const row = document.createElement("label");
+    row.className = "setting-row";
+    const span = document.createElement("span");
+    span.textContent = labelText;
+    const inputEl = document.createElement("input");
+    inputEl.type = "range";
+    inputEl.min = "0";
+    inputEl.max = "100";
+    inputEl.value = String(Math.round(initialValue * 100));
+    inputEl.addEventListener("input", () => onChange(Number(inputEl.value) / 100));
+    row.append(span, inputEl);
+    return row;
+  };
+
+  const makeToggle = (labelText, checked, onChange) => {
+    const row = document.createElement("label");
+    row.className = "setting-row";
+    const span = document.createElement("span");
+    span.textContent = labelText;
+    const inputEl = document.createElement("input");
+    inputEl.type = "checkbox";
+    inputEl.checked = checked;
+    inputEl.addEventListener("change", () => onChange(inputEl.checked));
+    row.append(span, inputEl);
+    return row;
+  };
+
+  panel.append(
+    makeSlider("SFX Volume", soundManager.sfxVolume, (v) => {
+      soundManager.sfxVolume = v;
+    }),
+    makeSlider("Music Volume", soundManager.musicVolume, (v) => {
+      soundManager.musicVolume = v;
+    }),
+    makeToggle("Show Debug Info", settings.showDebug, (v) => {
+      settings.showDebug = v;
+    })
+  );
+
+  return panel;
+}
+
 function updateUI(state) {
   hudState.textContent = state.replace("_", " ");
   hudLevel.textContent = currentLevel ? currentLevel.name : `Level ${gameData.level}`;
@@ -367,30 +460,49 @@ function updateUI(state) {
   if (state === GAME_STATES.PLAYING) {
     hud.classList.remove("hidden");
     overlay.classList.add("hidden");
+    if (window.soundManager) window.soundManager.startMusic();
     return;
   }
 
+  if (window.soundManager) window.soundManager.stopMusic();
   clearInput();
   hud.classList.add("hidden");
   overlay.classList.remove("hidden");
 
   switch (state) {
-    case GAME_STATES.MENU:
+    case GAME_STATES.MENU: {
       overlayEyebrow.textContent = "Moving Camera";
       overlayTitle.textContent = "Main Menu";
-      overlaySubtitle.textContent = "Choose a level or press Enter to start from Level 1.";
+      overlaySubtitle.textContent =
+        gameData.bestScore > 0
+          ? `Best Score: ${gameData.bestScore} — Choose a level or press Enter to start.`
+          : "Choose a level or press Enter to start from Level 1.";
+
+      const l1Done = gameData.completedLevels.has(1) ? " ✓" : "";
+      const l2Done = gameData.completedLevels.has(2) ? " ✓" : "";
+      const l2Unlocked = gameData.unlockedLevel >= 2;
+
+      const btnLevel2 = createButton(
+        l2Unlocked ? `Level 2${l2Done}` : "🔒 Level 2",
+        "",
+        () => startLevel(2)
+      );
+      btnLevel2.disabled = !l2Unlocked;
+
       overlayActions.append(
         createButton("Start Game", "btn-primary", () => startLevel(1)),
-        createButton("Level 1", "", () => startLevel(1)),
-        createButton("Level 2", "", () => startLevel(2))
+        createButton(`Level 1${l1Done}`, "", () => startLevel(1)),
+        btnLevel2
       );
       break;
+    }
 
     case GAME_STATES.PAUSED:
       overlayEyebrow.textContent = `Level ${gameData.level}`;
       overlayTitle.textContent = "Paused";
-      overlaySubtitle.textContent = "Game is paused. Press P or Esc to resume.";
+      overlaySubtitle.textContent = "Adjust settings or press P / Esc to resume.";
       overlayActions.append(
+        createSettingsPanel(),
         createButton("Resume", "btn-primary", () => {
           stateManager.setState(GAME_STATES.PLAYING);
         }),
@@ -401,10 +513,13 @@ function updateUI(state) {
       );
       break;
 
-    case GAME_STATES.LEVEL_COMPLETE:
+    case GAME_STATES.LEVEL_COMPLETE: {
+      const collectedCount = collectibles.filter((c) => c.collected).length;
+      const stats = gameData.levelStats[gameData.level];
+      const bestTimeStr = stats?.bestTime ? `${stats.bestTime.toFixed(1)}s` : `${gameData.levelElapsed.toFixed(1)}s`;
       overlayEyebrow.textContent = currentLevel ? currentLevel.name : `Level ${gameData.level}`;
       overlayTitle.textContent = "Level Completed";
-      overlaySubtitle.textContent = `Score: ${gameData.score} — Great job! Continue to the next level.`;
+      overlaySubtitle.textContent = `Score: ${gameData.score} | Time: ${gameData.levelElapsed.toFixed(1)}s (Best: ${bestTimeStr}) | Items: ${collectedCount}/${collectibles.length}`;
       if (gameData.level < GAME_CONFIG.totalLevels) {
         overlayActions.append(
           createButton("Next Level", "btn-success", () => startLevel(gameData.level + 1))
@@ -541,7 +656,7 @@ function drawTriggerZones() {
 }
 
 function drawDebugInfo() {
-  if (!stateManager.is(GAME_STATES.PLAYING)) return;
+  if (!stateManager.is(GAME_STATES.PLAYING) || !settings.showDebug) return;
 
   ctx.save();
   ctx.fillStyle = "rgba(230, 233, 239, 0.72)";
@@ -620,6 +735,7 @@ function gameLoop(now) {
   }
 
   if (stateManager.is(GAME_STATES.PLAYING)) {
+    gameData.levelElapsed += dt;
     updateTimer(dt);
     if (!stateManager.is(GAME_STATES.PLAYING)) {
       render();
@@ -637,6 +753,25 @@ function gameLoop(now) {
       if (exitPortal.contains(player)) {
         const timeBonus = gameData.timeRemaining ? Math.round(gameData.timeRemaining * 10) : 0;
         gameData.score += 250 + timeBonus;
+        gameData.completedLevels.add(gameData.level);
+        if (gameData.level + 1 > gameData.unlockedLevel) {
+          gameData.unlockedLevel = Math.min(GAME_CONFIG.totalLevels, gameData.level + 1);
+        }
+        if (gameData.score > gameData.bestScore) {
+          gameData.bestScore = gameData.score;
+        }
+
+        // Update per-level performance stats
+        const collectedCount = collectibles.filter((c) => c.collected).length;
+        const prev = gameData.levelStats[gameData.level] || {};
+        gameData.levelStats[gameData.level] = {
+          bestScore: Math.max(prev.bestScore ?? 0, gameData.score),
+          bestTime: prev.bestTime ? Math.min(prev.bestTime, gameData.levelElapsed) : gameData.levelElapsed,
+          bestCollectibles: Math.max(prev.bestCollectibles ?? 0, collectedCount),
+          totalCollectibles: collectibles.length,
+        };
+
+        saveProgress();
         updateHudInfo();
         if (window.soundManager) window.soundManager.playWin();
 
@@ -658,6 +793,9 @@ const btnMute = document.getElementById("btnMute");
 btnMute.addEventListener("click", () => {
   const muted = soundManager.toggleMute();
   btnMute.textContent = muted ? "Sound: Off" : "Sound: On";
+  if (!muted && stateManager.is(GAME_STATES.PLAYING)) {
+    soundManager.startMusic();
+  }
 });
 document.getElementById("btnRestart").addEventListener("click", () => {
   startLevel(gameData.level);
