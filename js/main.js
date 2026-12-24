@@ -52,49 +52,12 @@ const player = new Player({
   jumpForce: 640,
 });
 
-// Reusable platform instances spanning the wider world
-// Platforms with `triggerId` dynamically slide/shift when that camera trigger activates
-const platforms = [
-  new Platform(260, 520, 180, 24),
-  new Platform(520, 440, 200, 20, {
-    type: "one-way",
-    triggerId: "zone-right",
-    shiftX: 80,
-    shiftY: -40,
-  }),
-  new Platform(800, 360, 180, 24, {
-    triggerId: "zone-right",
-    shiftX: 120,
-    shiftY: 0,
-  }),
-  new Platform(1060, 480, 200, 20, { type: "one-way" }),
-  new Platform(1360, 420, 220, 24, {
-    triggerId: "zone-ahead",
-    shiftX: 0,
-    shiftY: -90,
-  }),
-  new Platform(1680, 340, 180, 20, {
-    type: "one-way",
-    triggerId: "zone-ahead",
-    shiftX: -80,
-    shiftY: 60,
-  }),
-  new Platform(1960, 460, 220, 24),
-  new Platform(2280, 380, 200, 20, {
-    type: "one-way",
-    triggerId: "zone-left",
-    shiftX: -90,
-    shiftY: -40,
-  }),
-  new Platform(2580, 500, 240, 24, {
-    triggerId: "zone-left",
-    shiftX: -120,
-    shiftY: 0,
-  }),
-  new Platform(2900, 420, 180, 24),
-];
-
-const worldBounds = {
+// Active level data
+let currentLevel = null;
+let platforms = [];
+let triggerZones = [];
+let exitPortal = null;
+let worldBounds = {
   left: 0,
   top: 0,
   right: GAME_CONFIG.worldWidth,
@@ -111,31 +74,37 @@ const camera = new Camera({
   lookAheadDistance: 120,
   smoothing: 6.5,
 });
-camera.snapTo(player);
-
-// Camera trigger zones that shift the camera and transform linked platforms
-const triggerZones = [
-  new TriggerZone(480, 320, 220, 300, {
-    id: "zone-right",
-    label: "Shift Right (+200)",
-    shiftX: 200,
-    shiftY: 0,
-  }),
-  new TriggerZone(1320, 260, 260, 360, {
-    id: "zone-ahead",
-    label: "Shift Ahead (+260)",
-    shiftX: 260,
-    shiftY: 0,
-  }),
-  new TriggerZone(2220, 260, 260, 360, {
-    id: "zone-left",
-    label: "Shift Left (-180)",
-    shiftX: -180,
-    shiftY: 0,
-  }),
-];
 
 let activeZoneLabel = "None";
+
+function loadLevel(levelNumber) {
+  currentLevel = createLevel(levelNumber);
+  GAME_CONFIG.worldWidth = currentLevel.worldWidth;
+  GAME_CONFIG.worldHeight = currentLevel.worldHeight;
+  GAME_CONFIG.groundY = currentLevel.groundY;
+
+  platforms = currentLevel.platforms;
+  triggerZones = currentLevel.triggerZones;
+  exitPortal = currentLevel.portal;
+
+  worldBounds = {
+    left: 0,
+    top: 0,
+    right: currentLevel.worldWidth,
+    bottom: currentLevel.groundY,
+  };
+
+  player.spawnX = currentLevel.spawn.x;
+  player.spawnY = currentLevel.spawn.y;
+  player.reset();
+
+  camera.setWorldSize(currentLevel.worldWidth, currentLevel.worldHeight);
+  camera.clearShift();
+  camera.snapTo(player);
+  activeZoneLabel = "None";
+}
+
+loadLevel(gameData.level);
 
 function updateTriggerZones() {
   let matchedZone = null;
@@ -420,6 +389,7 @@ function render() {
   drawTriggerZones();
   drawGround();
   drawPlatforms();
+  if (exitPortal) exitPortal.draw(ctx);
   player.draw(ctx);
   camera.restore(ctx);
 
@@ -440,6 +410,13 @@ function gameLoop(now) {
     player.update(dt, input, platforms, worldBounds);
     updateTriggerZones();
     camera.update(dt, player);
+
+    if (exitPortal) {
+      exitPortal.update(dt);
+      if (exitPortal.contains(player)) {
+        stateManager.setState(GAME_STATES.LEVEL_COMPLETE);
+      }
+    }
   }
 
   render();
