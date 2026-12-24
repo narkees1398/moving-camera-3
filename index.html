@@ -10,9 +10,34 @@
   <main class="app">
     <div class="game-container" id="gameContainer">
       <canvas id="canvas"></canvas>
+
+      <!-- Active Gameplay HUD -->
+      <div class="hud hidden" id="hud">
+        <span class="hud-badge" id="hudState">PLAYING</span>
+        <span class="hud-badge" id="hudLevel">Level 1</span>
+        <div class="hud-actions">
+          <button type="button" class="btn btn-sm" id="btnPause">Pause</button>
+          <button type="button" class="btn btn-sm" id="btnLevelComplete">Complete</button>
+          <button type="button" class="btn btn-sm btn-danger" id="btnGameOver">Fail</button>
+          <button type="button" class="btn btn-sm btn-success" id="btnVictory">Victory</button>
+        </div>
+      </div>
+
+      <!-- State Overlay -->
+      <div class="overlay" id="overlay">
+        <div class="overlay-card" id="overlayCard">
+          <p class="overlay-eyebrow" id="overlayEyebrow">Moving Camera</p>
+          <h1 class="overlay-title" id="overlayTitle">Main Menu</h1>
+          <p class="overlay-subtitle" id="overlaySubtitle">
+            Press Start or Enter to begin.
+          </p>
+          <div class="overlay-actions" id="overlayActions"></div>
+        </div>
+      </div>
     </div>
   </main>
 
+  <script src="js/stateManager.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>
