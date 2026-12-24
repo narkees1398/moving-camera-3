@@ -4,6 +4,8 @@ const ctx = canvas.getContext("2d", { alpha: false });
 const hud = document.getElementById("hud");
 const hudState = document.getElementById("hudState");
 const hudLevel = document.getElementById("hudLevel");
+const hudScore = document.getElementById("hudScore");
+const hudCheckpoint = document.getElementById("hudCheckpoint");
 const hudLives = document.getElementById("hudLives");
 const hudTimer = document.getElementById("hudTimer");
 const overlay = document.getElementById("overlay");
@@ -33,6 +35,7 @@ const screen = {
 
 const gameData = {
   level: 1,
+  score: 0,
   lives: 3,
   maxLives: 3,
   timeRemaining: null,
@@ -117,7 +120,16 @@ function loadLevel(levelNumber) {
   gameData.timeRemaining =
     typeof currentLevel.timeLimit === "number" ? currentLevel.timeLimit : null;
   gameData.timedOut = false;
+  updateHudInfo();
   updateTimerDisplay();
+}
+
+function updateHudInfo() {
+  hudScore.textContent = `Score: ${gameData.score}`;
+  const activatedCount = checkpoints.filter((cp) => cp.activated).length;
+  hudCheckpoint.textContent =
+    checkpoints.length > 0 ? `CP: ${activatedCount}/${checkpoints.length}` : "CP: None";
+  hudLives.textContent = `Lives: ${gameData.lives}`;
 }
 
 function formatTime(seconds) {
@@ -272,6 +284,9 @@ function clearInput() {
 }
 
 function startLevel(levelNumber) {
+  if (levelNumber === 1) {
+    gameData.score = 0;
+  }
   gameData.level = levelNumber;
   gameData.lives = gameData.maxLives;
   clearInput();
@@ -301,6 +316,8 @@ function updateCheckpointsAndHazards(dt) {
       cp.activated = true;
       player.spawnX = cp.x;
       player.spawnY = GAME_CONFIG.groundY - player.height;
+      gameData.score += 100;
+      updateHudInfo();
     }
   }
 
@@ -316,7 +333,7 @@ function updateCheckpointsAndHazards(dt) {
 function updateUI(state) {
   hudState.textContent = state.replace("_", " ");
   hudLevel.textContent = currentLevel ? currentLevel.name : `Level ${gameData.level}`;
-  hudLives.textContent = `Lives: ${gameData.lives}`;
+  updateHudInfo();
 
   overlayActions.innerHTML = "";
 
@@ -358,7 +375,7 @@ function updateUI(state) {
     case GAME_STATES.LEVEL_COMPLETE:
       overlayEyebrow.textContent = currentLevel ? currentLevel.name : `Level ${gameData.level}`;
       overlayTitle.textContent = "Level Completed";
-      overlaySubtitle.textContent = "Great job! Continue to the next level.";
+      overlaySubtitle.textContent = `Score: ${gameData.score} — Great job! Continue to the next level.`;
       if (gameData.level < GAME_CONFIG.totalLevels) {
         overlayActions.append(
           createButton("Next Level", "btn-success", () => startLevel(gameData.level + 1))
@@ -382,8 +399,8 @@ function updateUI(state) {
       overlayEyebrow.textContent = `Level ${gameData.level}`;
       overlayTitle.textContent = gameData.timedOut ? "Time's Up!" : "Game Over";
       overlaySubtitle.textContent = gameData.timedOut
-        ? "You ran out of time. Try to beat the clock!"
-        : "You ran out of tries. Give it another shot.";
+        ? `You ran out of time. Final Score: ${gameData.score}`
+        : `You ran out of tries. Final Score: ${gameData.score}`;
       overlayActions.append(
         createButton("Retry Level", "btn-danger", () => startLevel(gameData.level)),
         createButton("Main Menu", "", () => {
@@ -395,7 +412,7 @@ function updateUI(state) {
     case GAME_STATES.VICTORY:
       overlayEyebrow.textContent = "Congratulations";
       overlayTitle.textContent = "Victory!";
-      overlaySubtitle.textContent = "You cleared all levels.";
+      overlaySubtitle.textContent = `You cleared all levels! Final Score: ${gameData.score}`;
       overlayActions.append(
         createButton("Play Again", "btn-primary", () => startLevel(1)),
         createButton("Main Menu", "", () => {
@@ -530,6 +547,9 @@ function gameLoop(now) {
     if (exitPortal) {
       exitPortal.update(dt);
       if (exitPortal.contains(player)) {
+        const timeBonus = gameData.timeRemaining ? Math.round(gameData.timeRemaining * 10) : 0;
+        gameData.score += 250 + timeBonus;
+        updateHudInfo();
         stateManager.setState(GAME_STATES.LEVEL_COMPLETE);
       }
     }
